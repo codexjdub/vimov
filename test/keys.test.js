@@ -35,7 +35,7 @@ test('key notation', () => {
 });
 
 test('a shorter mapping that hides a longer one is a warning', () => {
-  assert.deepStrictEqual(build('map g scrollDown').warnings, ['g is mapped, so gg, gu, gU, gr, gi, gt, gT, g0, g$ can never be typed']);
+  assert.deepStrictEqual(build('map g scrollDown').warnings, ['g is mapped, so gg, gu, gU, gr, gs, gi, gt, gT, g0, g$ can never be typed']);
 });
 
 test('openUrl takes a text url with = in it', () => {

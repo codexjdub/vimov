@@ -46,7 +46,7 @@ Vimov.ui = (() => {
     @keyframes vimov-in { from { opacity: 0; transform: translateY(4px); } }
     @keyframes vimov-appear { from { opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
-      .hud, .next, .find, .backdrop, .help, .search, .hint { animation: none !important; }
+      .hud, .next, .find, .backdrop, .help, .search, .commands, .hint { animation: none !important; }
       .hint, .search .marker, .tabs .here { transition: none !important; }
     }
 
@@ -399,6 +399,50 @@ Vimov.ui = (() => {
       border-top: 1px solid var(--vm-line);
       color: var(--vm-muted);
       font-size: 12px;
+    }
+
+    /* Every command, above the command line (command.js), narrowing as you
+       type: the command as typed, what it does, and its keys, in columns. */
+    .commands {
+      position: fixed;
+      left: 12px;
+      bottom: 50px;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      width: min(640px, calc(100vw - 24px));
+      max-height: min(46vh, 420px);
+      margin: 0;
+      padding: 4px;
+      overflow: auto;
+      border: 1px solid var(--vm-border);
+      border-radius: 10px;
+      background: var(--vm-surface);
+      color: var(--vm-fg);
+      font: 12.5px/1.45 var(--vm-sans);
+      list-style: none;
+      box-shadow: var(--vm-shadow-sm);
+      scrollbar-width: thin;
+      animation: vimov-in 140ms var(--vm-ease);
+    }
+    .commands[hidden] { display: none; }
+    .commands li {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+      gap: 14px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .commands li:hover { background: var(--vm-selected); }
+    .commands li.on { background: var(--vm-selected); box-shadow: inset 3px 0 0 var(--vm-mark); }
+    .commands .line { color: var(--vm-accent); font: 12px/1.5 var(--vm-mono); white-space: nowrap; }
+    .commands .what { overflow: hidden; color: var(--vm-muted); text-overflow: ellipsis; white-space: nowrap; }
+    .commands .keys { color: var(--vm-muted); font: 11.5px/1.5 var(--vm-mono); text-align: right; white-space: nowrap; }
+    /* In a narrow window the mode line sits above the bar; the list goes
+       above that. */
+    @media (max-width: 860px) {
+      .commands { bottom: 88px; }
     }
   `;
 

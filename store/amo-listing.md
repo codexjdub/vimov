@@ -33,6 +33,8 @@ Vimov lets you browse without reaching for the mouse, using keys borrowed from V
 <li>H and L for back and forward, gu to go up a level in the URL</li>
 <li>} and { follow a page's "next" and "previous" links, through search results, forums and article series</li>
 <li>p opens the URL on the clipboard (or searches for the text), P in a new tab; gr opens Reader View</li>
+<li>gs takes a screenshot from the top of the page down to as far as you've scrolled, even on feeds like X, to copy or save as a PNG</li>
+<li>yy copies the URL, ym copies it as a Markdown link: [Title](url)</li>
 </ul>
 
 <b>Follow links with hints</b>
@@ -67,9 +69,8 @@ Vimov lets you browse without reaching for the mouse, using keys borrowed from V
 
 <b>Type a command</b>
 <ul>
-<li>: opens a command line: any command by name, or Vim's :q, :tabnew, :e and :b</li>
-<li>It says what Enter will do as you type; Tab completes the name, Up brings back the last line</li>
-<li>:screenshot takes a screenshot from the top of the page down to as far as you've scrolled, even on feeds like X, to copy or save as a PNG</li>
+<li>: opens a command line with every command listed above it, and its keys; type to narrow the list</li>
+<li>It says what Enter will do as you type; Tab fills in a command from the list, Up brings back the last line</li>
 </ul>
 
 <b>Make it yours</b>

@@ -131,9 +131,8 @@ Vimov.search = (() => {
   }
 
   // Opens the bar. `in` limits it to one source; `newTab` makes Enter open
-  // results in a new tab (Shift+Enter does the other); `query` is put in the
-  // box to start with.
-  function open({ in: source = 'all', newTab = false, query = '' } = {}) {
+  // results in a new tab (Shift+Enter does the other).
+  function open({ in: source = 'all', newTab = false } = {}) {
     const focused = document.activeElement;
     const backdrop = el('div', 'backdrop top');
     const panel = el('div', 'search');
@@ -312,7 +311,6 @@ Vimov.search = (() => {
 
     showFooter();
     Vimov.mode.enter(mode);
-    input.value = query;
     input.focus();
     update();
   }

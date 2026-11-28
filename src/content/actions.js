@@ -25,6 +25,14 @@ Vimov.actions = (() => {
   };
   const tabCommand = (cmd) => (count) => Vimov.bg(cmd, { count });
 
+  // The page as a Markdown link, [Title](url): brackets in the title are
+  // escaped, and what would end the link early is encoded in the URL.
+  function markdownLink(title, url) {
+    const text = title.replace(/\s+/g, ' ').trim().replace(/[\\[\]]/g, '\\$&') || url;
+    const href = url.replace(/[\s()<>]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+    return `[${text}](${href})`;
+  }
+
   // The URL n levels up the path, without query or fragment.
   function upUrl(href, n) {
     const url = new URL(href);
@@ -61,7 +69,7 @@ Vimov.actions = (() => {
     goRoot: () => navigate(new URL('/', location.href).href),
     nextPage: () => Vimov.pages.follow('next'),
     previousPage: () => Vimov.pages.follow('previous'),
-    copyUrl: () => Vimov.copyText(location.href),
+    copyUrl: (n, { format }) => Vimov.copyText(format === 'markdown' ? markdownLink(document.title, location.href) : location.href),
     openClipboard: (n, { newTab }) => Vimov.bg('openClipboard', { newTab: !!newTab }),
     readerView: () => Vimov.bg('readerView'),
 

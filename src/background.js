@@ -45,8 +45,8 @@ const handlers = {
     return browser.tabs.toggleReaderMode(tab.id);
   },
   // The vbar opens in the top frame, even when a key was pressed in an iframe.
-  openSearch: ({ in: source, newTab, query }, tab) =>
-    browser.tabs.sendMessage(tab.id, { cmd: 'openSearch', in: source, newTab, query }, { frameId: 0 }),
+  openSearch: ({ in: source, newTab }, tab) =>
+    browser.tabs.sendMessage(tab.id, { cmd: 'openSearch', in: source, newTab }, { frameId: 0 }),
   search: ({ query, in: source }, tab) => Sources.search(query, { source, tab }),
   openResult: ({ result, newTab }, tab) => Sources.open(result, { newTab, tab }),
   removeResult: ({ result }) => Sources.remove(result),

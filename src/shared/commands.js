@@ -53,7 +53,11 @@ globalThis.Vimov = globalThis.Vimov || {};
     goRoot: { category: 'Page', description: 'Go to the root of the site' },
     nextPage: { category: 'Page', description: 'Follow the link to the next page' },
     previousPage: { category: 'Page', description: 'Follow the link to the previous page' },
-    copyUrl: { category: 'Page', description: 'Copy the page URL' },
+    copyUrl: {
+      category: 'Page',
+      description: (o) => (o.format === 'markdown' ? 'Copy the page as a Markdown link' : 'Copy the page URL'),
+      options: { format: ['url', 'markdown'] },
+    },
     openClipboard: {
       category: 'Page',
       description: (o) =>
@@ -101,7 +105,7 @@ globalThis.Vimov = globalThis.Vimov || {};
     togglePinTab: { category: 'Tabs', description: 'Pin or unpin the tab' },
 
     showHelp: { category: 'Other', description: 'Show this help' },
-    commandLine: { category: 'Other', description: 'Run a command by name, or a Vim word like :q or :tabnew' },
+    commandLine: { category: 'Other', description: 'Run a command by name' },
     openOptions: { category: 'Other', description: 'Open the options page' },
   };
 

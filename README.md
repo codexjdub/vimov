@@ -32,12 +32,12 @@ keeps development files out of it. The listing text lives in
 | `o` `O`, `b` `B`, `T` | Search tabs, bookmarks, history and the web in the vbar; bookmarks only; open tabs only |
 | `K` `J` (or `gt` `gT`), `g0` `g$` | Next and previous tab; first and last tab |
 | `t`, `x` (or `ZZ`), `X`, `yt` | New, close, reopen and duplicate a tab |
-| `H` `L`, `r`, `gu` `gU`, `yy` | Back and forward, reload, up the URL, copy the URL |
+| `H` `L`, `r`, `gu` `gU`, `yy` `ym` | Back and forward, reload, up the URL, copy the URL (`ym` as a Markdown link) |
 | `}` `{` | Follow the page's "next" and "previous" links |
 | `p` `P` | Open the URL on the clipboard (or search for its text), here or in a new tab |
-| `gr` | Open the page in Reader View |
+| `gr`, `gs` | Open the page in Reader View; take a screenshot |
 | `i`, `gi` | Pass keys to the page until Esc; focus a text field |
-| `:` | The command line: any command by name, or a Vim word such as `:q` or `:tabnew`; `:screenshot` takes a screenshot of the page |
+| `:` | The command line, with every command listed above it |
 
 A count repeats or scales a command: `5j`, `3K`. Holding `j`, `k`, `h` or `l`
 glides smoothly rather than jumping (unless smooth scrolling is off). Esc
@@ -46,8 +46,9 @@ leaves a text field, closes hints or find, and clears find highlights. After
 moment ("Tab 4 of 9"), with a dot sliding over from the tab you left.
 
 `?` lists every key with your own mappings, opposite commands on one row
-(`j / k  Scroll down / up`), then the keys inside the vbar, find, the command
-line and hints.
+(`j / k  Scroll down / up`), then the commands without a key, to type after `:`
+(`:scrollPageDown`), then the keys inside the vbar, find, the command line and
+hints.
 Type `/` there to filter it (`/tab`, `/ctrl`); Enter keeps the filter, Esc
 drops it. Link hints and find show their own keys in the corner while open.
 Pause half a second after the first key of a sequence, such as `g`, and the
@@ -103,32 +104,23 @@ tell sites what you have open.
 
 ## The command line
 
-`:` opens a line at the bottom of the page. Type any command by its name, with
-options as in a mapping (`:scrollToBottom`, `:reload hard=true`), or one of the
-Vim words that mean something in a browser:
+`:` opens a line at the bottom of the page with every command listed above it:
+the command as you'd type it, what it does, and its keys. Typing narrows the
+list, to commands that start with what you type or have its words in what they
+do (`markdown`, `page down`). Tab fills in the next one (Shift+Tab the one
+before), and a click runs it. Commands take options as in a mapping
+(`:reload hard=true`, `:search in=history`), and `:settings` opens the options
+page.
 
-| Type | Does |
-| --- | --- |
-| `:q`, `:wq`, `:x`, `:close` | Close the tab |
-| `:tabnew`, `:tabnew example.com` | Open a new tab, or a page in one |
-| `:e`, `:e!`, `:e example.com` | Reload, reload bypassing the cache, or open a page here |
-| `:o`, `:o example.com` | Open the vbar, or a page here |
-| `:b text`, `:bookmarks text`, `:history text` | Search open tabs, bookmarks or history for the text |
-| `:tabn` `:tabp`, `:tabfirst` `:tablast` | Next and previous tab; first and last tab |
-| `:tabm +2`, `:tabm -1` | Move the tab right or left |
-| `:u`, `:pin`, `:back` `:forward`, `:h`, `:set` | Reopen a closed tab; pin or unpin; back and forward; help; the options |
-
-As you type, the line says what Enter will do. Tab completes a command's name
-(again for the next one), Up and Down bring back earlier lines, and a line that
-can't run says why and stays open to be fixed.
+As you type, the line says what Enter will do. Up and Down bring back earlier
+lines, and a line that can't run says why and stays open to be fixed.
 
 ## Screenshots
 
-`:screenshot` takes a screenshot from the top of the page down to as far as
-you've scrolled, and opens it in a new tab, where you can copy it or save it as
-a PNG. So scroll as far as you want it to go first: on a feed that keeps
-loading more, that's where it stops. To give it a key, add a line such as
-`map gS screenshot` in the options.
+`gs` (or `:screenshot`) takes a screenshot from the top of the page down to as
+far as you've scrolled, and opens it in a new tab, where you can copy it or
+save it as a PNG. So scroll as far as you want it to go first: on a feed that
+keeps loading more, that's where it stops.
 
 Vimov scrolls back to the top and down again a screen at a time, and takes a
 picture of each screen as it shows. Feeds that keep only the posts near the

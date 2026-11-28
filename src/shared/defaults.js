@@ -25,9 +25,11 @@ map gU goRoot
 map } nextPage
 map { previousPage
 map yy copyUrl
+map ym copyUrl format=markdown
 map p openClipboard
 map P openClipboard newTab=true
 map gr readerView
+map gs screenshot
 map gi focusInput
 map i enterInsertMode
 

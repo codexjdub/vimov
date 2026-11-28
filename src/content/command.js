@@ -1,61 +1,12 @@
 'use strict';
 
 // The command line: ":" then a command by name, as in a keymap line
-// (scrollToTop, reload hard=true), or one of the Vim words that mean
-// something in a browser (:q, :tabnew, :e, :b). Enter runs it, Tab completes
-// the word, and Up and Down bring back earlier lines.
+// (screenshot, reload hard=true), or :settings for the options page. A list
+// above it shows every command with its keys, narrowing as you type; Tab
+// fills one in and a click runs it. Enter runs the line, and Up and Down
+// bring back earlier ones.
 
 Vimov.commandLine = (() => {
-  // Vim words → what they do, given what follows the word: a URL, a search,
-  // or nothing. Each returns { command, options, count } or throws.
-  const nothing = (word, command, options = {}) => (rest) => {
-    if (rest) throw new Error(`:${word} takes nothing after it`);
-    return { command, options };
-  };
-  const url = (newTab, otherwise) => (rest) =>
-    rest ? { command: 'openUrl', options: { url: rest, newTab } } : otherwise;
-  const search = (source) => (rest) => ({ command: 'search', options: { in: source, query: rest } });
-  const move = (rest) => {
-    const match = /^([+-])(\d+)$/.exec(rest);
-    if (!match) throw new Error(':tabmove takes +N or -N, the tabs to move by');
-    return { command: match[1] === '+' ? 'moveTabRight' : 'moveTabLeft', options: {}, count: Number(match[2]) || 1 };
-  };
-
-  // The long words are offered by Tab; the short ones work when typed.
-  const LONG = {
-    quit: (w) => nothing(w, 'closeTab'),
-    close: (w) => nothing(w, 'closeTab'),
-    tabclose: (w) => nothing(w, 'closeTab'),
-    tabnext: (w) => nothing(w, 'nextTab'),
-    tabprevious: (w) => nothing(w, 'previousTab'),
-    tabfirst: (w) => nothing(w, 'firstTab'),
-    tablast: (w) => nothing(w, 'lastTab'),
-    tabnew: () => url(true, { command: 'newTab', options: {} }),
-    tabedit: () => url(true, { command: 'newTab', options: {} }),
-    tabmove: () => move,
-    edit: () => url(false, { command: 'reload', options: {} }),
-    open: () => url(false, { command: 'search', options: {} }),
-    buffer: () => search('tabs'),
-    bookmarks: () => search('bookmarks'),
-    history: () => search('history'),
-    undo: (w) => nothing(w, 'restoreTab'),
-    pin: (w) => nothing(w, 'togglePinTab'),
-    back: (w) => nothing(w, 'goBack'),
-    forward: (w) => nothing(w, 'goForward'),
-    help: (w) => nothing(w, 'showHelp'),
-    options: (w) => nothing(w, 'openOptions'),
-  };
-  const SHORT = {
-    q: 'quit', wq: 'quit', x: 'quit', clo: 'close', tabc: 'tabclose',
-    tabn: 'tabnext', bn: 'tabnext', bnext: 'tabnext',
-    tabp: 'tabprevious', tabN: 'tabprevious', tabNext: 'tabprevious', bp: 'tabprevious', bprevious: 'tabprevious',
-    tabfir: 'tabfirst', tabr: 'tabfirst', tabrewind: 'tabfirst', bfirst: 'tabfirst',
-    tabl: 'tablast', blast: 'tablast',
-    tabe: 'tabedit', tabm: 'tabmove',
-    e: 'edit', o: 'open', b: 'buffer', buffers: 'buffer', ls: 'buffer',
-    marks: 'bookmarks', his: 'history', u: 'undo',
-    h: 'help', set: 'options', se: 'options', settings: 'options',
-  };
   const NAMES = Object.keys(Vimov.COMMANDS);
 
   // What a command line does: { command, options, count }, null for an
@@ -65,9 +16,10 @@ Vimov.commandLine = (() => {
     if (!line) return null;
     const [, word, rest] = /^(\S+)\s*(.*)$/su.exec(line);
     try {
-      if (word === 'e!' || word === 'edit!') return { ...nothing(word, 'reload', { hard: true })(rest), count: 1 };
-      const long = Object.hasOwn(SHORT, word) ? SHORT[word] : word;
-      if (Object.hasOwn(LONG, long)) return { count: 1, ...LONG[long](word)(rest) };
+      if (word.toLowerCase() === 'settings') {
+        if (rest) throw new Error(':settings takes nothing after it');
+        return { command: 'openOptions', options: {}, count: 1 };
+      }
       const name = NAMES.find((n) => n === word) || NAMES.find((n) => n.toLowerCase() === word.toLowerCase());
       if (!name) return { error: `Not a command: ${word}` };
       const options = Vimov.keys.parseOptions(name, rest ? rest.split(/\s+/) : []);
@@ -79,15 +31,51 @@ Vimov.commandLine = (() => {
 
   // What Enter will do, in the help's words.
   function describe({ command, options }) {
-    const what = Vimov.describeCommand(command, options, Vimov.state?.layout);
-    return options.query ? `${what} for “${options.query}”` : what;
+    return Vimov.describeCommand(command, options, Vimov.state?.layout);
   }
 
-  // The words Tab offers for the start of one, commands first.
-  function complete(start) {
-    if (!start) return [];
-    const lower = start.toLowerCase();
-    return [...NAMES, ...Object.keys(LONG)].filter((name) => name.toLowerCase().startsWith(lower) && name !== start);
+  // What the list offers, in the registry's order: every command as the
+  // keymap runs it, with its keys ("copyUrl format=markdown", ym), and each
+  // command no plain mapping runs, without keys. openOptions is offered as
+  // settings; the command line itself, and commands that need an option
+  // (openUrl), only as mapped. [{ line, description, keys }]
+  function entries(bindings, layout) {
+    const mapped = new Map(); // line → entry
+    for (const { keys, command, options } of bindings.values()) {
+      const line = [command, ...Object.entries(options).map(([name, value]) => `${name}=${value}`)].join(' ');
+      if (!mapped.has(line)) mapped.set(line, { line, command, description: Vimov.describeCommand(command, options, layout), keys: [] });
+      mapped.get(line).keys.push(keys.join(''));
+    }
+    const list = [];
+    for (const name of NAMES) {
+      if (name === 'commandLine') continue;
+      const own = [...mapped.values()].filter((entry) => entry.command === name);
+      if (name === 'openOptions') {
+        list.push({ line: 'settings', description: Vimov.describeCommand(name), keys: own[0]?.keys || [] });
+        continue;
+      }
+      if (!own.some((entry) => entry.line === name) && !Vimov.COMMANDS[name].required) {
+        list.push({ line: name, description: Vimov.describeCommand(name, {}, layout), keys: [] });
+      }
+      list.push(...own);
+    }
+    return list.map(({ line, description, keys }) => ({ line, description, keys }));
+  }
+
+  // The entries for what's typed: those whose line starts with it, then
+  // those with every typed word at the start of a word in their line or
+  // what they do ("markdown", "page down", "qr").
+  function filter(list, text) {
+    const typed = text.trim().replace(/^:+\s*/, '').toLowerCase();
+    if (!typed) return list;
+    const words = typed.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const partsOf = (entry) =>
+      `${entry.line.replace(/(\p{Ll})(\p{Lu})/gu, '$1 $2')} ${entry.description}`.toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    const starting = list.filter((entry) => entry.line.toLowerCase().startsWith(typed));
+    const matching = list.filter(
+      (entry) => !starting.includes(entry) && words.length && words.every((word) => partsOf(entry).some((part) => part.startsWith(word))),
+    );
+    return [...starting, ...matching];
   }
 
   const history = []; // lines run, newest last, for as long as the page is open
@@ -102,36 +90,72 @@ Vimov.commandLine = (() => {
     input.setAttribute('aria-label', 'Vimov command');
     const preview = ui.el('span', 'count');
     bar.append(input, preview);
-    ui.root().append(bar);
+    const list = ui.el('ol', 'commands');
+    list.setAttribute('role', 'listbox');
+    list.setAttribute('aria-label', 'Commands');
+    ui.root().append(list, bar);
 
-    let completing = null; // { words, i } while Tab goes through them
+    const all = entries(Vimov.state.keymap.bindings, Vimov.state.layout);
+    let shown = all; // the entries in the list, for what's typed
+    let picked = -1; // the entry Tab last filled in, while it's still there
     let recalled = history.length; // which earlier line Up and Down are on
+
+    function renderList() {
+      list.replaceChildren(
+        ...shown.map((entry) => {
+          const item = ui.el('li');
+          item.setAttribute('role', 'option');
+          item.append(
+            ui.el('span', 'line', entry.line),
+            ui.el('span', 'what', entry.description),
+            ui.el('span', 'keys', entry.keys.map(Vimov.keyReference.text).join(' ')),
+          );
+          item.addEventListener('click', () => {
+            input.value = entry.line;
+            run();
+          });
+          return item;
+        }),
+      );
+      list.hidden = !shown.length;
+      list.scrollTop = 0;
+    }
+
+    // The list's row for the line as it is, marked.
+    function mark(i) {
+      [...list.children].forEach((item, j) => {
+        item.classList.toggle('on', j === i);
+        item.setAttribute('aria-selected', String(j === i));
+      });
+      list.children[i]?.scrollIntoView({ block: 'nearest' });
+    }
 
     function show() {
       const result = resolve(input.value);
-      const word = input.value.trim().split(/\s+/)[0] || '';
       let text = '';
       if (result?.error) {
-        const words = /\s/.test(input.value.trim()) ? [] : complete(word);
-        text = words.length ? `Tab: ${words.slice(0, 3).join(', ')}${words.length > 3 ? '…' : ''}` : result.error;
+        text = shown.length && !/\s/.test(input.value.trim()) ? 'Tab fills one in' : result.error;
       } else if (result) {
         text = describe(result);
       }
       preview.dataset.text = text;
       preview.classList.toggle('error', !!result?.error);
+      mark(picked >= 0 ? picked : shown.findIndex((entry) => entry.line === input.value.trim()));
     }
 
-    // Puts the next word Tab offers (the one before with Shift) in place of
-    // the first word.
-    function completeWord(dir) {
-      if (!completing) {
-        const [word = '', ...rest] = input.value.trimStart().split(/(\s+)/);
-        completing = { words: complete(word), i: -1, rest: rest.join('') };
-      }
-      const { words } = completing;
-      if (!words.length) return;
-      completing.i = (completing.i + dir + words.length) % words.length;
-      input.value = words[completing.i] + completing.rest;
+    // The list narrowed to the line as typed.
+    function narrow() {
+      shown = filter(all, input.value);
+      picked = -1;
+      renderList();
+      show();
+    }
+
+    // Fills in the next entry in the list (the one before with Shift).
+    function pick(dir) {
+      if (!shown.length) return;
+      picked = (picked + dir + shown.length + (picked < 0 && dir < 0 ? 1 : 0)) % shown.length;
+      input.value = shown[picked].line;
       show();
     }
 
@@ -140,8 +164,7 @@ Vimov.commandLine = (() => {
       if (i < 0 || i > history.length) return;
       recalled = i;
       input.value = history[i] ?? '';
-      completing = null;
-      show();
+      narrow();
     }
 
     function run() {
@@ -169,13 +192,14 @@ Vimov.commandLine = (() => {
 
     input.addEventListener('input', (e) => {
       e.stopPropagation(); // typing here isn't for the page's own listeners
-      completing = null;
-      show();
+      narrow();
     });
+    // Clicking a row mustn't take the focus from the line, which would close it.
+    list.addEventListener('mousedown', (e) => e.preventDefault());
 
     const mode = {
       name: 'command',
-      status: 'Enter run · Tab complete · ↑↓ earlier lines · Esc cancel',
+      status: 'Enter run · Tab pick · ↑↓ earlier lines · Esc cancel',
       onKey(key) {
         switch (key) {
           case '<esc>':
@@ -186,7 +210,7 @@ Vimov.commandLine = (() => {
             return true;
           case '<tab>':
           case '<s-tab>':
-            completeWord(key === '<tab>' ? 1 : -1);
+            pick(key === '<tab>' ? 1 : -1);
             return true;
           case '<up>':
           case '<down>':
@@ -203,14 +227,16 @@ Vimov.commandLine = (() => {
       },
       onExit() {
         bar.remove();
+        list.remove();
         focused?.focus?.({ preventScroll: true });
       },
     };
     input.addEventListener('blur', () => Vimov.mode.exit(mode));
     Vimov.mode.enter(mode);
     input.focus();
+    renderList();
     show();
   }
 
-  return { open, resolve, complete };
+  return { open, resolve, entries, filter };
 })();

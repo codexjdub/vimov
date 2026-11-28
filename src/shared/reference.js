@@ -3,8 +3,9 @@
 // The list of keys that the help overlay (?) and the welcome page show,
 // built from a keymap so it shows the user's own mappings. Opposite
 // commands share a row ("j / k  Scroll down / up"), as do the same command
-// here and in a new tab ("o / O"). The keys that work inside the vbar, find
-// and hints, which can't be remapped, come after.
+// here and in a new tab ("o / O"). Commands with no key come next, to type
+// after : instead, then the keys that work inside the vbar, find and hints,
+// which can't be remapped.
 
 Vimov.keyReference = (() => {
   // Commands that share a row when both are mapped, with the row's text
@@ -49,7 +50,7 @@ Vimov.keyReference = (() => {
       category: 'In the command line',
       rows: [
         [[['<enter>']], 'Run the command'],
-        [[['<tab>']], 'Complete the command’s name, again for the next one'],
+        [[['<tab>'], ['<s-tab>']], 'Fill in the next / previous command from the list'],
         [[['<up>'], ['<down>']], 'An earlier / later line'],
       ],
     },
@@ -112,7 +113,19 @@ Vimov.keyReference = (() => {
       category,
       rows: list.map(([groups, description]) => ({ groups, description })),
     }));
-    return [...sections, ...inside];
+    return [...sections, ...unmapped(bindings, layout), ...inside];
+  }
+
+  // Commands no key runs, as they're typed after : (":screenshot"), one to
+  // a row since the names are long. Those that need an option, such as
+  // openUrl's url, are left to mappings. None without : itself.
+  function unmapped(bindings, layout) {
+    const mapped = new Set([...bindings.values()].map((binding) => binding.command));
+    if (!mapped.has('commandLine')) return [];
+    const rows = Object.keys(Vimov.COMMANDS)
+      .filter((name) => !mapped.has(name) && !Vimov.COMMANDS[name].required)
+      .map((name) => ({ groups: [[`:${name}`]], description: Vimov.describeCommand(name, {}, layout) }));
+    return rows.length ? [{ category: 'Commands without a key', rows }] : [];
   }
 
   // One key as people write it: <c-j> as Ctrl+J, <c-D> as Ctrl+Shift+D.
