@@ -124,6 +124,15 @@ take them again with `sh dev/screenshots.sh` when the UI changes.
 In [`reviewer-notes.txt`](reviewer-notes.txt). The release workflow sends them
 with every version; paste them by hand only when uploading through the website.
 
+## Version notes (0.11.0)
+
+```
+- Press : and every command is listed above the line, with its keys. Type to narrow the list, by a command's name or by what it does; Tab fills one in, and a click runs it.
+- gs takes a screenshot, and ym copies the page as a Markdown link: [Title](url).
+- The help (?) lists the commands that have no key, to type after :.
+- The command line no longer takes Vim's words such as :q, :tabnew, :e and :b. Type a command's name instead, or :settings for the options page.
+```
+
 ## Version notes (0.10.0)
 
 ```
