@@ -119,6 +119,14 @@ take them again with `sh dev/screenshots.sh` when the UI changes.
 In [`reviewer-notes.txt`](reviewer-notes.txt). The release workflow sends them
 with every version; paste them by hand only when uploading through the website.
 
+## Version notes (0.12.0)
+
+```
+- The vbar finds tabs you closed lately. Type - in it to see just those, newest first with how long ago; they turn up when you search, too. Enter reopens one with its back and forward history, and Shift+Delete removes it from the list.
+- . repeats the last command in whichever tab you're on, so x then . closes the next tab too. A count before it, such as 3., replaces the command's own. Scrolling isn't repeated.
+- The command line takes only :settings now, since every other command has a key (? lists them all).
+```
+
 ## Version notes (0.11.0)
 
 ```
