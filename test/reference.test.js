@@ -26,7 +26,7 @@ test('opposite commands share a row, keys of each on either side of the slash', 
 
 test('the list is about a third shorter than one row per command', () => {
   const rows = reference().filter((s) => Vimov.CATEGORIES.includes(s.category)).flatMap((s) => s.rows);
-  assert.strictEqual(rows.length, 36);
+  assert.strictEqual(rows.length, 37);
 });
 
 test('a pair is split when one side is unmapped or remapped', () => {
@@ -35,20 +35,6 @@ test('a pair is split when one side is unmapped or remapped', () => {
   const alone = reference('unmap k');
   assert.deepStrictEqual(row(alone, 'Scroll down').groups, [['j']]);
   assert.strictEqual(row(alone, 'Scroll down / up'), undefined);
-});
-
-test('commands with no key come next, as they’re typed after :', () => {
-  const section = (keymap) => reference(keymap).find((s) => s.category === 'Commands without a key');
-  assert.deepStrictEqual(section().rows, [
-    { groups: [[':scrollPageDown']], description: 'Scroll down a page' },
-    { groups: [[':scrollPageUp']], description: 'Scroll up a page' },
-    { groups: [[':openOptions']], description: 'Open the options page' },
-  ]);
-  assert.strictEqual(reference().at(-5).category, 'Commands without a key');
-  // Unmapping a key puts its command there; openUrl, which needs a url, never is.
-  assert.deepStrictEqual(section('unmap gs').rows.map((r) => r.groups[0][0]), [':scrollPageDown', ':scrollPageUp', ':screenshot', ':openOptions']);
-  // Without : there's nowhere to type them.
-  assert.strictEqual(section('unmap :'), undefined);
 });
 
 test('keys inside the vbar, find, the command line and hints come last', () => {

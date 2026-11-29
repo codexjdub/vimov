@@ -21,9 +21,11 @@ globalThis.Vimov = globalThis.Vimov || {};
     tabs: 'Search open tabs',
     bookmarks: 'Search bookmarks',
     history: 'Search history',
+    closed: 'Search recently closed tabs',
   };
-  // Words that limit the vbar to one source, as in Firefox's address bar.
-  const SEARCH_SYMBOLS = { '*': 'bookmarks', '%': 'tabs', '^': 'history', '?': 'web' };
+  // Words that limit the vbar to one source, as in Firefox's address bar,
+  // and - for closed tabs, which the address bar doesn't list.
+  const SEARCH_SYMBOLS = { '*': 'bookmarks', '%': 'tabs', '^': 'history', '-': 'closed', '?': 'web' };
 
   // `options` maps option names to types: an array lists the allowed values,
   // otherwise 'boolean', 'number' or 'string'. `required` lists options a
@@ -104,8 +106,11 @@ globalThis.Vimov = globalThis.Vimov || {};
     moveTabRight: { category: 'Tabs', description: 'Move the tab right', vertical: 'Move the tab down' },
     togglePinTab: { category: 'Tabs', description: 'Pin or unpin the tab' },
 
-    showHelp: { category: 'Other', description: 'Show this help' },
-    commandLine: { category: 'Other', description: 'Run a command by name' },
+    // `repeats: false`: . doesn't repeat it (src/content/main.js). Scrolling
+    // is a key already, and help and the command line only open a box.
+    repeat: { category: 'Other', description: 'Repeat the last command, other than scrolling', repeats: false },
+    showHelp: { category: 'Other', description: 'Show this help', repeats: false },
+    commandLine: { category: 'Other', description: 'Open the command line, where :settings opens the options page', repeats: false },
     openOptions: { category: 'Other', description: 'Open the options page' },
   };
 
@@ -117,6 +122,10 @@ globalThis.Vimov = globalThis.Vimov || {};
   Vimov.searchSource = (words, source) =>
     words.reduce((where, word) => (Object.hasOwn(SEARCH_SYMBOLS, word) ? SEARCH_SYMBOLS[word] : where), source);
   Vimov.CATEGORIES = ['Scrolling', 'Page', 'Links', 'Find', 'Search', 'Tabs', 'Other'];
+
+  // Whether . repeats the command `name`.
+  Vimov.repeats = (name) =>
+    Object.hasOwn(COMMANDS, name) && COMMANDS[name].category !== 'Scrolling' && COMMANDS[name].repeats !== false;
 
   // `layout` is { verticalTabs }, for the words of the tab commands.
   Vimov.describeCommand = (name, options = {}, layout = {}) => {

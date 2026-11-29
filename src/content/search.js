@@ -1,13 +1,13 @@
 'use strict';
 
-// The vbar: one box for open tabs, bookmarks, history and the web. The
+// The vbar: one box for open tabs, bookmarks, closed tabs, history and the web. The
 // background page finds and ranks the results (src/sources.js); this draws
 // them and handles the keys.
 
 Vimov.search = (() => {
   const { ui } = Vimov;
   const { el } = ui;
-  const TAGS = { tab: 'Tab', bookmark: 'Bookmark', folder: 'Folder', history: 'History', site: 'Site', web: 'Search', url: 'Open' };
+  const TAGS = { tab: 'Tab', bookmark: 'Bookmark', folder: 'Folder', closed: 'Closed', history: 'History', site: 'Site', web: 'Search', url: 'Open' };
   const isSymbol = (word) => Object.hasOwn(Vimov.SEARCH_SYMBOLS, word);
   const CONFIRM_TABS = 10; // a folder with more bookmarks than this asks first
 
@@ -18,12 +18,14 @@ Vimov.search = (() => {
     tabs: 'No other open tabs',
     bookmarks: 'No bookmarks yet',
     history: 'No history yet',
+    closed: 'No recently closed tabs',
     web: 'Type what to search the web for',
   };
   const NO_MATCH = {
     tabs: (text) => `No open tabs match “${text}”`,
     bookmarks: (text) => `No bookmarks match “${text}”`,
     history: (text) => `Nothing in your history matches “${text}”`,
+    closed: (text) => `No recently closed tabs match “${text}”`,
   };
   function emptyText(query, source) {
     const words = query.trim().split(/\s+/).filter(Boolean);
@@ -51,6 +53,15 @@ Vimov.search = (() => {
   }
 
   const shortUrl = (url) => url.replace(/^https?:\/\//, '');
+
+  // When a tab was closed, as "Closed 5 minutes ago".
+  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const UNITS = [['day', 86400], ['hour', 3600], ['minute', 60]];
+  function closedWhen(time, now = Date.now()) {
+    const seconds = Math.max(0, (now - time) / 1000);
+    const [unit, size] = UNITS.find(([, s]) => seconds >= s) || ['second', 1];
+    return `Closed ${unit === 'second' ? 'just now' : relative.format(-Math.floor(seconds / size), unit)}`;
+  }
 
   // Line drawings for the rows that aren't a site: a magnifier for a web
   // search, a folder for a bookmark folder.
@@ -119,6 +130,8 @@ Vimov.search = (() => {
     titleLine.className = 'title';
     const detailLine = result.type === 'web' ? el('span', '', detail) : marked(detail, words);
     detailLine.className = 'detail';
+    // The time isn't searched, so it isn't marked.
+    if (result.type === 'closed' && result.closedAt) detailLine.prepend(`${closedWhen(result.closedAt)} · `);
     text.append(titleLine, detailLine);
     item.append(icon(result), text, el('span', `tag ${result.type}`, TAGS[result.type]));
     return item;
@@ -157,6 +170,7 @@ Vimov.search = (() => {
       hint('*', 'bookmarks'),
       hint('%', 'tabs'),
       hint('^', 'history'),
+      hint('-', 'closed'),
       hint('?', 'web'),
       hint('Shift+Enter', newTab ? 'this tab' : 'new tab'),
     ];
@@ -250,8 +264,8 @@ Vimov.search = (() => {
 
     async function removeSelected() {
       const result = results[selected];
-      if (result?.type !== 'tab' && result?.type !== 'history') {
-        ui.message('Only tabs and history entries can be removed');
+      if (!['tab', 'closed', 'history'].includes(result?.type)) {
+        ui.message('Only tabs, closed tabs and history entries can be removed');
         return;
       }
       if ((await Vimov.bg('removeResult', { result }))?.ok) update({ keepSelection: true });
@@ -315,5 +329,5 @@ Vimov.search = (() => {
     update();
   }
 
-  return { open, emptyText };
+  return { open, emptyText, closedWhen };
 })();

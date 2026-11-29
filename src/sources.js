@@ -1,8 +1,8 @@
 'use strict';
 
 // What the vbar and the address-bar keyword look through: open tabs,
-// bookmarks, history and search engines, matched against the typed words and
-// ranked together. Runs in the background page, which has the APIs, after
+// bookmarks, recently closed tabs, history and search engines, matched
+// against the typed words and ranked together. Runs in the background page, which has the APIs, after
 // the shared scripts.
 
 const Sources = (() => {
@@ -107,6 +107,30 @@ const Sources = (() => {
       .map((t) => ({ type: 'tab', id: t.id, windowId: t.windowId, title: t.title || '', url: t.url || '', lastAccessed: t.lastAccessed || 0 }));
   }
 
+  // Tabs closed lately, most recently closed first (Firefox lists the last
+  // 25 tabs and windows closed), from the same kind of window as the one
+  // searching. Closed windows and empty new tabs aren't listed. If Firefox can't list them,
+  // the box still shows the rest.
+  const BLANK = /^about:(blank|home|newtab|privatebrowsing)$/;
+  async function closedTabs(current) {
+    let sessions;
+    try {
+      sessions = await browser.sessions.getRecentlyClosed();
+    } catch {
+      return [];
+    }
+    const closed = sessions.filter(({ tab: t }) => t?.url && !BLANK.test(t.url) && !!t.incognito === !!current?.incognito);
+    for (const { tab: t } of closed) if (!t.incognito) learnIcon(t.url, t.favIconUrl);
+    return closed.map(({ tab: t, lastModified }) => ({
+      type: 'closed',
+      sessionId: t.sessionId,
+      windowId: t.windowId,
+      title: t.title || '',
+      url: t.url,
+      closedAt: lastModified || 0,
+    }));
+  }
+
   // History entries containing `text`, most recent first.
   async function visited(text, maxResults) {
     const items = await browser.history.search({ text, startTime: 0, maxResults });
@@ -143,6 +167,7 @@ const Sources = (() => {
   // either, so they don't appear on screen there.
   async function recent(source, tab) {
     if (source === 'web') return [];
+    if (source === 'closed') return closedTabs(tab);
     if (source === 'history') return visited('', MAX_RESULTS);
     if (source === 'bookmarks') {
       return (await allBookmarks()).filter((b) => b.type === 'bookmark').sort((a, b) => b.dateAdded - a.dateAdded);
@@ -238,16 +263,17 @@ const Sources = (() => {
   const frecency = ({ visitCount, lastVisitTime }, now) =>
     visitCount * Math.min(1, NINETY_DAYS / Math.max(1, now - lastVisitTime));
 
-  // Breaks near-ties: open tabs first, then bookmarks, and pages used often
-  // and lately above the rest. Usage adds 2 at most (about 1000 recent
-  // visits), so it can't lift a page with the words only somewhere in its
-  // title above one whose title starts with them.
-  const TYPE_BONUS = { tab: 2, bookmark: 1, folder: 1 };
+  // Breaks near-ties: open tabs first, then bookmarks and tabs closed
+  // lately, and pages used often and lately above the rest. Usage adds 2 at
+  // most (about 1000 recent visits), so it can't lift a page with the words
+  // only somewhere in its title above one whose title starts with them.
+  const TYPE_BONUS = { tab: 2, bookmark: 1, folder: 1, closed: 1 };
   const MAX_USAGE = 2;
   const bonus = (item, usage) => (TYPE_BONUS[item.type] || 0) + Math.min(MAX_USAGE, Math.log10(1 + usage) / 1.5);
 
   // Results for the typed text, best first. `source` is 'all', 'tabs',
-  // 'bookmarks', 'history' or 'web'; a symbol in the text overrides it.
+  // 'bookmarks', 'history', 'closed' or 'web'; a symbol in the text
+  // overrides it.
   async function search(query = '', { source = 'all', tab } = {}) {
     const raw = String(query).trim().split(/\s+/).filter(Boolean);
     source = Vimov.searchSource(raw, source);
@@ -261,10 +287,11 @@ const Sources = (() => {
     // bookmarks too, for how much their pages are used; it only finds pages
     // with the longest word in their title or URL.
     const longest = typed.reduce((a, b) => (b.length > a.length ? b : a));
-    const [engines, tabs, bookmarks, history] = await Promise.all([
+    const [engines, tabs, bookmarks, closed, history] = await Promise.all([
       wants('web') ? browser.search.get() : [],
       wants('tabs') ? openTabs(tab) : [],
       wants('bookmarks') ? allBookmarks() : [],
+      wants('closed') ? closedTabs(tab) : [],
       source !== 'web' ? visited(longest, 500) : [],
     ]);
     const keyword = typed.length > 1 ? engineFor(typed[0], engines) : null;
@@ -273,10 +300,11 @@ const Sources = (() => {
     const words = terms(typed.map((w) => w.toLowerCase()));
     const now = Date.now();
     const usage = new Map(history.map((h) => [h.url, frecency(h, now)]));
-    const items = [...tabs, ...bookmarks, ...(wants('history') ? history : [])];
+    const items = [...tabs, ...bookmarks, ...closed, ...(wants('history') ? history : [])];
 
-    // A page that's open, or bookmarked, is listed once: as the tab, then as
-    // the bookmark. Items come in that order.
+    // A page that's open, bookmarked or closed lately is listed once: as the
+    // tab, then the bookmark, then the closed tab, which takes the place of
+    // its history entry. Items come in that order.
     const seen = new Set();
     const ranked = [];
     for (const item of items) {
@@ -314,6 +342,12 @@ const Sources = (() => {
         for (const [i, url] of urls.entries()) await create(url, i);
         return undefined;
       }
+      // Reopened as it was, with its back and forward history, in the window
+      // it was closed from.
+      case 'closed': {
+        const restored = await browser.sessions.restore(result.sessionId);
+        return restored?.tab && browser.windows.update(restored.tab.windowId, { focused: true });
+      }
       case 'web':
         return browser.search.search({
           query: result.query,
@@ -326,11 +360,13 @@ const Sources = (() => {
     }
   }
 
-  // Closes a tab result or deletes a history one. Bookmarks are never removed.
+  // Closes a tab result, deletes a history one, or has Firefox forget a
+  // closed tab. Bookmarks are never removed.
   function remove(result) {
     if (result.type === 'tab') return browser.tabs.remove(result.id);
     if (result.type === 'history') return browser.history.deleteUrl({ url: result.url });
-    throw new Error('Only tabs and history entries can be removed');
+    if (result.type === 'closed') return browser.sessions.forgetClosedTab(result.windowId, result.sessionId);
+    throw new Error('Only tabs, closed tabs and history entries can be removed');
   }
 
   return { search, forText, open, remove };

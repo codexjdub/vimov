@@ -14,7 +14,8 @@
   };
   const stored = () => JSON.parse(localStorage.getItem('vimov-harness-settings') || '{}');
 
-  // Made-up tabs, bookmarks, history, top sites and search engines for the vbar.
+  // Made-up tabs, bookmarks, closed tabs, history, top sites and search
+  // engines for the vbar.
   // src/sources.js runs on them here just as it does in the background page.
   const bookmark = (id, title, url, dateAdded = 0) => ({ id, type: 'bookmark', title, url, dateAdded });
   const folder = (id, title, children) => ({ id, type: 'folder', title, children });
@@ -54,6 +55,12 @@
       { url: 'https://www.wikipedia.org/', title: 'Wikipedia', visitCount: 40, lastVisitTime: daysAgo(30) },
       { url: 'https://github.com/codexjdub/vimov/pulls', title: 'Pull requests · codexjdub/vimov', visitCount: 6, lastVisitTime: daysAgo(3) },
     ],
+    // Tabs closed lately, as sessions.getRecentlyClosed() gives them.
+    closed: [
+      { lastModified: Date.now() - 3 * 60 * 1000, tab: { sessionId: 'c1', windowId: 1, title: 'Sourdough starter guide', url: 'https://bread.example.com/starter', incognito: false } },
+      { lastModified: Date.now() - 2 * 60 * 60 * 1000, tab: { sessionId: 'c2', windowId: 1, title: 'Funny cats compilation', url: 'https://www.youtube.com/watch?v=cats', incognito: false } },
+      { lastModified: daysAgo(1.2), tab: { sessionId: 'c3', windowId: 2, title: 'Weather in Lisbon', url: 'https://weather.example.com/lisbon', incognito: false } },
+    ],
     topSites: [
       { type: 'url', title: 'Hacker News', url: 'https://news.ycombinator.com/' },
       { type: 'url', title: 'codexjdub/vimov', url: 'https://github.com/codexjdub/vimov' },
@@ -76,9 +83,14 @@
   };
   const event = () => ({ addListener() {} });
   // The background-page commands the harness runs for real; the rest are only logged.
+  let last = null; // the last command, for .
   const background = {
     search: ({ query, in: source }) => Sources.search(query, { source, tab: fake.current }),
     removeResult: ({ result }) => Sources.remove(result),
+    remember: ({ command, options, count }) => {
+      last = { command, options, count };
+    },
+    lastCommand: () => last,
   };
 
   window.browser = {
@@ -116,6 +128,12 @@
     },
     search: { get: async () => fake.engines },
     topSites: { get: async () => fake.topSites },
+    sessions: {
+      getRecentlyClosed: async () => fake.closed,
+      forgetClosedTab: async (windowId, sessionId) => {
+        fake.closed = fake.closed.filter((s) => s.tab?.sessionId !== sessionId);
+      },
+    },
     storage: {
       // What the background page reads of Firefox's settings: nothing here.
       local: { get: async (defaults) => ({ ...defaults }), set: async () => {} },

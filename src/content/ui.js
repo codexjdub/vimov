@@ -264,7 +264,7 @@ Vimov.ui = (() => {
     .search {
       display: flex;
       flex-direction: column;
-      width: min(640px, 100%);
+      width: min(680px, 100%); /* the footer's keys on one line */
       overflow: hidden;
       font: 14px/1.4 var(--vm-sans);
     }

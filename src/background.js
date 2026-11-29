@@ -51,6 +51,9 @@ const handlers = {
   openResult: ({ result, newTab }, tab) => Sources.open(result, { newTab, tab }),
   removeResult: ({ result }) => Sources.remove(result),
   tally: (counts) => tally(counts),
+  // The last command run with a key, for . in whichever tab comes next.
+  remember: ({ command, options, count }) => rememberCommand({ command, options, count }),
+  lastCommand: () => lastCommand(),
   // :screenshot (src/content/screenshot.js) runs in the top frame.
   startScreenshot: (_, tab) => browser.tabs.sendMessage(tab.id, { cmd: 'screenshot' }, { frameId: 0 }),
   shotStart: ({ width, height, title, url }, tab) => {
@@ -107,6 +110,19 @@ function tally(counts) {
     })
     .catch((err) => console.error('Vimov:', err));
   return tallying;
+}
+
+// The last command, kept here and in storage.session, which is held in
+// memory until Firefox quits and outlasts this page being unloaded while
+// idle. Here first, so . right after x finds it before storage has it.
+let latest = null;
+function rememberCommand(command) {
+  latest = command;
+  return browser.storage.session.set({ lastCommand: command });
+}
+async function lastCommand() {
+  latest ||= (await browser.storage.session.get({ lastCommand: null })).lastCommand;
+  return latest;
 }
 
 // Screenshots being taken, by tab; and those taken, by the id in the address
@@ -173,7 +189,7 @@ browser.runtime.onMessage.addListener((message, sender) => {
 
 // The address-bar keyword: "v", a space, then the same search as the vbar.
 // Firefox shows suggestions as plain text.
-const TAGS = { tab: 'Tab', bookmark: 'Bookmark', history: 'History', site: 'Site' };
+const TAGS = { tab: 'Tab', bookmark: 'Bookmark', closed: 'Closed tab', history: 'History', site: 'Site' };
 let suggested = new Map(); // suggestion content (its URL) → result
 let typedCount = 0; // input changes so far, to spot answers that arrive late
 

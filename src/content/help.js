@@ -2,8 +2,7 @@
 
 // Help overlay: every mapped key, grouped by category, from the live keymap
 // so it reflects the user's own mappings (src/shared/reference.js builds
-// the list), then the commands without a key, to type after :, then the
-// keys inside the vbar, find and hints. / filters it.
+// the list), then the keys inside the vbar, find and hints. / filters it.
 
 Vimov.help = (() => {
   const { ui } = Vimov;

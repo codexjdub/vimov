@@ -37,7 +37,8 @@ keeps development files out of it. The listing text lives in
 | `p` `P` | Open the URL on the clipboard (or search for its text), here or in a new tab |
 | `gr`, `gs` | Open the page in Reader View; take a screenshot |
 | `i`, `gi` | Pass keys to the page until Esc; focus a text field |
-| `:` | The command line, with every command listed above it |
+| `.` | Repeat the last command (other than scrolling) |
+| `:` | The command line: `:settings` opens the options page |
 
 A count repeats or scales a command: `5j`, `3K`. Holding `j`, `k`, `h` or `l`
 glides smoothly rather than jumping (unless smooth scrolling is off). Esc
@@ -45,10 +46,16 @@ leaves a text field, closes hints or find, and clears find highlights. After
 `J`, `K`, `g0`, `g$`, `<<` or `>>`, the tab you land on says where it is for a
 moment ("Tab 4 of 9"), with a dot sliding over from the tab you left.
 
+`.` repeats the last command in whichever tab you're on, so `x` then `.`
+closes the next tab too, and `>>` then `.` moves a tab one further. It keeps
+the command's count, and a count before it (`3.`) replaces that from then on.
+Scrolling, `?` and `:` aren't repeated: `.` after `j` still repeats the `x`
+before it. Holding `.` down does it once, so a held key can't close a row of
+tabs. It's forgotten when Firefox quits.
+
 `?` lists every key with your own mappings, opposite commands on one row
-(`j / k  Scroll down / up`), then the commands without a key, to type after `:`
-(`:scrollPageDown`), then the keys inside the vbar, find, the command line and
-hints.
+(`j / k  Scroll down / up`), then the keys inside the vbar, find, the command
+line and hints.
 Type `/` there to filter it (`/tab`, `/ctrl`); Enter keeps the filter, Esc
 drops it. Link hints and find show their own keys in the corner while open.
 Pause half a second after the first key of a sequence, such as `g`, and the
@@ -73,8 +80,8 @@ the Reader View button in the address bar, or the back button.
 ## The vbar
 
 `o` opens the vbar, one box for everything: open tabs in every window,
-bookmarks and their folders, history, and a web search with your default
-engine. Every word you type has to appear in a result's title, URL or
+bookmarks and their folders, tabs you closed lately, history, and a web search
+with your default engine. Every word you type has to appear in a result's title, URL or
 folder, in any order. Among results that match about as well, open tabs
 come first, then bookmarks, and pages you've visited often and lately move
 up.
@@ -93,34 +100,24 @@ tell sites what you have open.
 - `O` and `B` open results in a new tab; Shift+Enter does the opposite of the
   key you pressed.
 - A word on its own limits the search, as in Firefox's address bar:
-  `*` bookmarks, `%` tabs, `^` history, `?` the web.
+  `*` bookmarks, `%` tabs, `^` history, `?` the web; and `-` the tabs you
+  closed lately, latest first, saying how long ago.
+  A closed tab also turns up in a plain search, in place of its history entry.
 - Start with a search engine's keyword (set in Firefox's search settings) or
   `@` and its name to search with it: `@wikipedia vim`.
-- Enter switches to a tab, opens a page, or opens every bookmark in a folder
-  (asking first for more than 10). Shift+Delete closes a tab or removes a
-  history entry; bookmarks are never removed.
+- Enter switches to a tab, reopens a closed tab with its back and forward
+  history (as `X` does), opens a page, or opens every bookmark in a folder
+  (asking first for more than 10). Shift+Delete closes a tab, removes a
+  history entry or forgets a closed tab; bookmarks are never removed.
 - Type `v` and a space in Firefox's address bar for the same search on pages
   Vimov can't run on, such as the new-tab page.
 
-## The command line
-
-`:` opens a line at the bottom of the page with every command listed above it:
-the command as you'd type it, what it does, and its keys. Typing narrows the
-list, to commands that start with what you type or have its words in what they
-do (`markdown`, `page down`). Tab fills in the next one (Shift+Tab the one
-before), and a click runs it. Commands take options as in a mapping
-(`:reload hard=true`, `:search in=history`), and `:settings` opens the options
-page.
-
-As you type, the line says what Enter will do. Up and Down bring back earlier
-lines, and a line that can't run says why and stays open to be fixed.
-
 ## Screenshots
 
-`gs` (or `:screenshot`) takes a screenshot from the top of the page down to as
-far as you've scrolled, and opens it in a new tab, where you can copy it or
-save it as a PNG. So scroll as far as you want it to go first: on a feed that
-keeps loading more, that's where it stops.
+`gs` takes a screenshot from the top of the page down to as far as you've
+scrolled, and opens it in a new tab, where you can copy it or save it as a PNG.
+So scroll as far as you want it to go first: on a feed that keeps loading more,
+that's where it stops.
 
 Vimov scrolls back to the top and down again a screen at a time, and takes a
 picture of each screen as it shows. Feeds that keep only the posts near the

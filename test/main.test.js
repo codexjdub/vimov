@@ -16,6 +16,12 @@ async function setup(stored = {}, local = {}) {
   const messages = [];
   const next = []; // what the list of keys that can follow showed, each time
   const onChanged = event();
+  // The background page's memory of the last command, for .
+  let remembered = null;
+  const sendMessage = async (message) => {
+    if (message.cmd === 'remember') remembered = { command: message.command, options: message.options, count: message.count };
+    return message.cmd === 'lastCommand' ? { ok: true, result: remembered } : {};
+  };
   const ctx = load(SHARED, {
     console: { ...console, error() {} }, // failures are logged; keep test output clean
     document: { querySelector: (selector) => (page.viewer && selector === 'largitude-popup:popover-open' ? {} : null) },
@@ -25,7 +31,7 @@ async function setup(stored = {}, local = {}) {
         local: { get: async (defaults) => ({ ...defaults, ...local }) },
         onChanged,
       },
-      runtime: { onMessage: event(), sendMessage: async () => ({}) },
+      runtime: { onMessage: event(), sendMessage },
     },
     location: { href: 'https://example.com/' },
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
@@ -45,9 +51,9 @@ async function setup(stored = {}, local = {}) {
   run(ctx, ['src/content/main.js']);
   await new Promise((resolve) => setTimeout(resolve, 0)); // settings load
 
-  const fire = (type, key, code, { shiftKey = false } = {}) => {
+  const fire = (type, key, code, { shiftKey = false, repeat = false } = {}) => {
     const e = {
-      type, key, code, shiftKey, isTrusted: true, isComposing: false, repeat: false,
+      type, key, code, shiftKey, isTrusted: true, isComposing: false, repeat,
       altKey: false, ctrlKey: false, metaKey: false, getModifierState: () => false,
       prevented: false, stopped: false,
       preventDefault() { this.prevented = true; },
@@ -203,4 +209,45 @@ test('the keys that can follow g describe tab commands in the layout\'s words', 
   const rows = Object.fromEntries(next.at(-1).map((r) => [r.key, r.description]));
   assert.strictEqual(rows.gt, 'Go one tab down');
   assert.strictEqual(rows.gT, 'Go one tab up');
+});
+
+// . asks the background page for the last command, so it runs a moment later.
+const answered = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+test('. repeats the last command that isn’t scrolling, help or the command line', async () => {
+  const { press, ran } = await setup();
+  press('x', 'KeyX');
+  press('j', 'KeyJ');
+  press('?', 'Slash', { shiftKey: true });
+  press('.', 'Period');
+  await answered();
+  assert.deepStrictEqual(ran, ['closeTab:1', 'scrollDown:1', 'showHelp:1', 'closeTab:1']);
+});
+
+test('. keeps the count, and a count typed before it replaces it from then on', async () => {
+  const { press, ran } = await setup();
+  press('2', 'Digit2');
+  press('>', 'Period', { shiftKey: true });
+  press('>', 'Period', { shiftKey: true });
+  press('.', 'Period');
+  await answered();
+  press('5', 'Digit5');
+  press('.', 'Period');
+  await answered();
+  press('.', 'Period');
+  await answered();
+  assert.deepStrictEqual(ran, ['moveTabRight:2', 'moveTabRight:2', 'moveTabRight:5', 'moveTabRight:5']);
+});
+
+test('. with nothing to repeat says so, and holding it down repeats nothing more', async () => {
+  const { fire, press, ran, messages } = await setup();
+  press('.', 'Period');
+  await answered();
+  assert.deepStrictEqual([ran, messages], [[], ['Nothing to repeat yet']]);
+  press('x', 'KeyX');
+  fire('keydown', '.', 'Period');
+  fire('keydown', '.', 'Period', { repeat: true });
+  fire('keydown', '.', 'Period', { repeat: true });
+  await answered();
+  assert.deepStrictEqual(ran, ['closeTab:1', 'closeTab:1']);
 });

@@ -67,6 +67,7 @@ map >> moveTabRight
 map <a-p> togglePinTab
 
 # Other
+map . repeat
 map ? showHelp
 map : commandLine
 `;

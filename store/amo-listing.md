@@ -53,9 +53,9 @@ Vimov lets you browse without reaching for the mouse, using keys borrowed from V
 
 <b>Search everything from one box</b>
 <ul>
-<li>o searches open tabs, bookmarks, history and the web together; b searches bookmarks, T open tabs</li>
-<li>Type * for bookmarks, % for tabs, ^ for history or ? for the web, just like Firefox's address bar</li>
-<li>Ctrl+J and Ctrl+K move through the results; Enter switches to a tab, opens a page or a whole bookmark folder; Shift+Enter opens it in a new tab</li>
+<li>o searches open tabs, bookmarks, tabs you closed lately, history and the web together; b searches bookmarks, T open tabs</li>
+<li>Type * for bookmarks, % for tabs, ^ for history or ? for the web, just like Firefox's address bar, and - for tabs you closed lately</li>
+<li>Ctrl+J and Ctrl+K move through the results; Enter switches to a tab, reopens a closed one with its back and forward history, opens a page or a whole bookmark folder; Shift+Enter opens it in a new tab</li>
 <li>Your search engine keywords work too: @wikipedia vim</li>
 <li>Type v and a space in the address bar for the same search on the new-tab page</li>
 </ul>
@@ -65,12 +65,7 @@ Vimov lets you browse without reaching for the mouse, using keys borrowed from V
 <li>K and J (or gt and gT) for the next and previous tab, g0 and g$ for the first and last. With Firefox's vertical tabs, or in Zen, J goes down to the next tab and K up</li>
 <li>The tab you land on shows where it is for a moment: Tab 4 of 9</li>
 <li>t, x, X and yt to open, close, reopen and duplicate tabs</li>
-</ul>
-
-<b>Type a command</b>
-<ul>
-<li>: opens a command line with every command listed above it, and its keys; type to narrow the list</li>
-<li>It says what Enter will do as you type; Tab fills in a command from the list, Up brings back the last line</li>
+<li>. repeats the last command, in whichever tab you're on: x then . closes the next tab too</li>
 </ul>
 
 <b>Make it yours</b>

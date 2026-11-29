@@ -15,6 +15,7 @@ function setup({
   browserSettings, // its verticalTabs only on Firefox 142 and later
   browserInfo = { name: 'Firefox' }, // Zen adds `zen`
   capture = async () => 'data:image/png;base64,screen', // tabs.captureVisibleTab
+  session = {}, // storage.session, kept while Firefox runs
 } = {}) {
   const opened = [];
   const captured = []; // [windowId, options] for each picture taken
@@ -65,6 +66,10 @@ function setup({
         get: async (defaults) => ({ ...defaults, ...local }),
         set: async (values) => Object.assign(local, values),
       },
+      session: {
+        get: async (defaults) => ({ ...defaults, ...session }),
+        set: async (values) => Object.assign(session, values),
+      },
       sync: {
         get: async (defaults) => ({ ...defaults, ...stored }),
         set: async (values) => {
@@ -110,7 +115,7 @@ function setup({
     open: async (result, options) => opened.push([result, options]),
   };
   run(ctx, ['src/shared/stats.js', 'src/background.js']);
-  return { browser, opened, sent, stored, local, button, captured, stitched };
+  return { browser, opened, sent, stored, local, button, captured, stitched, session };
 }
 
 // This week's Monday, as stats.js writes it.
@@ -408,4 +413,16 @@ test('from an iframe, a screenshot is taken in the top frame', async () => {
   const { browser, sent } = setup();
   await browser.runtime.onMessage.fire({ cmd: 'startScreenshot' }, { tab: { id: 1 } });
   assert.deepStrictEqual(plain(sent), [[1, { cmd: 'screenshot' }, { frameId: 0 }]]);
+});
+
+test('. finds the last command from any tab, and after the page was unloaded', async () => {
+  const ask = async (page, message, tabId) => plain((await page.browser.runtime.onMessage.fire(message, { tab: { id: tabId } }))[0]);
+  const page = setup();
+  assert.deepStrictEqual(await ask(page, { cmd: 'lastCommand' }, 1), { ok: true, result: null });
+  await ask(page, { cmd: 'remember', command: 'closeTab', options: {}, count: 2 }, 1);
+  const last = { ok: true, result: { command: 'closeTab', options: {}, count: 2 } };
+  assert.deepStrictEqual(await ask(page, { cmd: 'lastCommand' }, 2), last);
+  // Firefox unloads an idle background page; the next one reads storage.session.
+  const later = setup({ session: page.session });
+  assert.deepStrictEqual(await ask(later, { cmd: 'lastCommand' }, 3), last);
 });

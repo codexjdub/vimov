@@ -105,13 +105,31 @@
     ui.message(`Couldn’t ${what[0].toLowerCase()}${what.slice(1)}`);
   }
 
-  function run({ command, options }, n, event) {
+  // `counted`: a count was typed, rather than n being 1 for none.
+  function run({ command, options }, n, event, counted = false) {
+    if (command === 'repeat') return repeat(n, counted, event);
+    // Kept by the background page for ., quietly: it's no reason to stop.
+    if (Vimov.repeats(command)) browser.runtime.sendMessage({ cmd: 'remember', command, options, count: n }).catch(() => {});
     try {
       const result = Vimov.actions[command](n, options, event);
       result?.catch?.((err) => failed(command, options, err));
     } catch (err) {
       failed(command, options, err);
     }
+  }
+
+  // . runs the last command again, with its count, or with one typed before
+  // the . (which it keeps from then on, as in Vim). The background page
+  // remembers it, so it works in whichever tab is in front: x then . closes
+  // the next tab too. Holding . doesn't repeat it, so a held key can't close
+  // a row of tabs.
+  async function repeat(n, counted, event) {
+    if (event?.repeat) return;
+    const response = await Vimov.bg('lastCommand');
+    if (!response) return; // Vimov.bg said what went wrong
+    const last = response.result;
+    if (!last || !Vimov.repeats(last.command)) return ui.message('Nothing to repeat yet');
+    run(last, counted ? n : last.count);
   }
 
   function onKeydown(event) {
@@ -182,11 +200,12 @@
 
     if (bindings.has(id)) {
       const n = Number(count) || 1;
+      const counted = !!count;
       pending = [];
       count = '';
       showPending();
       block(event, 'consume');
-      run(bindings.get(id), n, event);
+      run(bindings.get(id), n, event, counted);
     } else if (prefixes.has(id)) {
       pending.push(key);
       showPending();

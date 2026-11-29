@@ -41,6 +41,16 @@ const TREE = [
 const DAY = 24 * 60 * 60 * 1000;
 const ago = (days) => Date.now() - days * DAY;
 
+// Firefox's recently closed tabs and windows, latest first: a private tab,
+// a closed window and an empty new tab aren't listed.
+const CLOSED = [
+  { lastModified: ago(0.001), tab: { sessionId: 'c1', windowId: 1, title: 'Sourdough starter guide', url: 'https://bread.example.com/starter', incognito: false } },
+  { lastModified: ago(0.01), window: { sessionId: 'w1', tabs: [{ title: 'In a closed window', url: 'https://window.example.com/' }] } },
+  { lastModified: ago(0.02), tab: { sessionId: 'c2', windowId: 1, title: 'New Tab', url: 'about:newtab', incognito: false } },
+  { lastModified: ago(0.03), tab: { sessionId: 'c3', windowId: 3, title: 'Closed in private', url: 'https://secret.example.com/', incognito: true } },
+  { lastModified: ago(1), tab: { sessionId: 'c4', windowId: 2, title: 'Weather in Lisbon', url: 'https://weather.example.com/lisbon', incognito: false } },
+];
+
 const HISTORY = [
   { url: 'https://www.youtube.com/watch?v=cats', title: 'Funny cats compilation', visitCount: 3, lastVisitTime: ago(2) },
   { url: 'https://news.ycombinator.com/', title: 'Hacker News', visitCount: 120, lastVisitTime: ago(1) },
@@ -82,6 +92,11 @@ function fakeBrowser(overrides = {}) {
     },
     search: { get: async () => ENGINES, search: record('search.search') },
     topSites: { get: async (options) => (calls.push(['topSites.get', options]), TOP_SITES) },
+    sessions: {
+      getRecentlyClosed: async () => CLOSED,
+      restore: async (id) => (calls.push(['sessions.restore', id]), { tab: { windowId: 2 } }),
+      forgetClosedTab: record('sessions.forgetClosedTab'),
+    },
     ...overrides,
   };
   return { browser, calls };
@@ -301,6 +316,45 @@ test('words like "constructor" are search words, not source symbols', async () =
   assert(brief(await search('toString valueOf')).includes('web:toString valueOf'));
 });
 
+test('- lists recently closed tabs, latest first, from this kind of window only', async () => {
+  const { Sources, search } = setup();
+  const results = await search('-');
+  assert.deepStrictEqual(brief(results), ['closed:Sourdough starter guide', 'closed:Weather in Lisbon']);
+  assert.deepStrictEqual(results[1], {
+    type: 'closed', sessionId: 'c4', windowId: 2, title: 'Weather in Lisbon', url: 'https://weather.example.com/lisbon', closedAt: CLOSED[4].lastModified,
+  });
+  const fromPrivate = await Sources.search('-', { tab: { id: 5, windowId: 3, incognito: true } });
+  assert.deepStrictEqual(brief(fromPrivate), ['closed:Closed in private']);
+});
+
+test('closed tabs are found by their words, in the whole vbar too', async () => {
+  const { search } = setup();
+  assert.deepStrictEqual(brief(await search('lisbon -')), ['closed:Weather in Lisbon']);
+  // Ranked as a bookmark would be: above the web search when the title starts with the words.
+  assert.deepStrictEqual(brief(await search('weather')), ['closed:Weather in Lisbon', 'web:weather']);
+  assert.deepStrictEqual(brief(await search('lisbon')), ['web:lisbon', 'closed:Weather in Lisbon']);
+  // An empty box doesn't list them.
+  assert(!brief(await search('')).some((r) => r.startsWith('closed:')));
+});
+
+test('a closed tab takes the place of its page’s history entry, and an open tab beats it', async () => {
+  const closed = [
+    { lastModified: ago(0.01), tab: { sessionId: 'c9', windowId: 1, title: 'Funny cats compilation', url: 'https://www.youtube.com/watch?v=cats' } },
+    { lastModified: ago(0.02), tab: { sessionId: 'c8', windowId: 1, title: 'Inbox (3) - Mail', url: 'https://mail.example.com/inbox' } },
+  ];
+  const { search } = setup({ sessions: { getRecentlyClosed: async () => closed } });
+  const cats = brief(await search('cats'));
+  assert(cats.includes('closed:Funny cats compilation') && !cats.includes('history:Funny cats compilation'));
+  const inbox = brief(await search('inbox'));
+  assert(inbox.includes('tab:Inbox (3) - Mail') && !inbox.includes('closed:Inbox (3) - Mail'));
+});
+
+test('the vbar still works when Firefox can’t list closed tabs', async () => {
+  const { search } = setup({ sessions: { getRecentlyClosed: async () => { throw new Error('no session store'); } } });
+  assert.deepStrictEqual(brief(await search('-')), []);
+  assert.deepStrictEqual(brief(await search('hacker')).slice(0, 2), ['bookmark:Hacker News', 'web:hacker']);
+});
+
 test('in=tabs has no web search', async () => {
   const { search } = setup();
   assert.deepStrictEqual(await search('zzz', 'tabs'), []);
@@ -346,15 +400,15 @@ test('at most 10 results', async () => {
   assert((await search('doc')).length <= 10);
 });
 
-test('tabs, bookmarks, history and engines are looked up at the same time', async () => {
-  // Each lookup only answers once all four have started, so looking them up
+test('tabs, bookmarks, closed tabs, history and engines are looked up at the same time', async () => {
+  // Each lookup only answers once all five have started, so looking them up
   // one after another never finishes.
   const started = new Set();
   let release;
   const allStarted = new Promise((resolve) => (release = resolve));
   const gate = (name, value) => async (...args) => {
     started.add(name);
-    if (started.size === 4) release();
+    if (started.size === 5) release();
     await allStarted;
     return typeof value === 'function' ? value(...args) : value;
   };
@@ -364,6 +418,7 @@ test('tabs, bookmarks, history and engines are looked up at the same time', asyn
     bookmarks: { ...browser.bookmarks, getTree: gate('bookmarks', TREE) },
     history: { ...browser.history, search: gate('history', browser.history.search) },
     search: { ...browser.search, get: gate('engines', ENGINES) },
+    sessions: { ...browser.sessions, getRecentlyClosed: gate('closed', CLOSED) },
   });
   const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('lookups ran one after another')), 1000).unref());
   const results = await Promise.race([search('hacker'), timeout]);
@@ -374,6 +429,12 @@ test('open: tab switches tab and window', async () => {
   const { Sources, calls, tab } = setup();
   await Sources.open({ type: 'tab', id: 3, windowId: 2 }, { tab });
   assert.deepStrictEqual(plain(calls), [['tabs.update', 3, { active: true }], ['windows.update', 2, { focused: true }]]);
+});
+
+test('open: a closed tab is reopened, as a tab either way, and its window comes to the front', async () => {
+  const { Sources, calls, tab } = setup();
+  await Sources.open({ type: 'closed', sessionId: 'c4', windowId: 2 }, { tab, newTab: true });
+  assert.deepStrictEqual(plain(calls), [['sessions.restore', 'c4'], ['windows.update', 2, { focused: true }]]);
 });
 
 test('open: bookmark here, in a new tab, or in a background tab', async () => {
@@ -413,10 +474,15 @@ test('open: web search here or in a new tab', async () => {
   ]);
 });
 
-test('remove: tabs and history only', async () => {
+test('remove: tabs, closed tabs and history only', async () => {
   const { Sources, calls } = setup();
   await Sources.remove({ type: 'tab', id: 4 });
   await Sources.remove({ type: 'history', url: 'https://x.example/' });
-  assert.deepStrictEqual(plain(calls), [['tabs.remove', 4], ['history.deleteUrl', { url: 'https://x.example/' }]]);
+  await Sources.remove({ type: 'closed', sessionId: 'c4', windowId: 2 });
+  assert.deepStrictEqual(plain(calls), [
+    ['tabs.remove', 4],
+    ['history.deleteUrl', { url: 'https://x.example/' }],
+    ['sessions.forgetClosedTab', 2, 'c4'],
+  ]);
   assert.throws(() => Sources.remove({ type: 'bookmark', id: 'b1' }));
 });
