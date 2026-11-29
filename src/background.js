@@ -32,6 +32,14 @@ const handlers = {
   openUrl: ({ url, active }, tab) =>
     browser.tabs.create({ url, active: !!active, index: tab.index + 1, openerTabId: tab.id }),
   openOptions: () => browser.runtime.openOptionsPage(),
+  // :off, :pass and :on (src/content/command.js), for the site in the tab.
+  // The toolbar button and content scripts follow from the storage change.
+  site: async ({ keys }, tab) => {
+    const text = await exclusionsText();
+    const change = Vimov.keys.changeSite(text, tab.url || '', keys);
+    if (change.text !== text) await browser.storage.sync.set({ exclusions: change.text });
+    return change.message;
+  },
   copyText: ({ text }) => navigator.clipboard.writeText(text),
   openClipboard: async ({ newTab }, tab) => {
     const text = (await navigator.clipboard.readText()).trim();

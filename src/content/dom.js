@@ -85,10 +85,22 @@ Vimov.dom = (() => {
     return null;
   }
 
-  // Visible text fields, contenteditable roots included, in document order.
-  function textEntries() {
+  // Whether el is drawn on the page, if not necessarily in view: not
+  // hidden, see-through or too small to see, not pushed off the left of the
+  // page (spam traps hide there), and not taken out of the Tab order.
+  function shown(el) {
+    const r = el.getBoundingClientRect();
+    if (r.width < 3 || r.height < 3 || r.right + scrollX <= 0) return false;
+    if (el.hasAttribute('tabindex') && el.tabIndex < 0) return false;
+    return el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true;
+  }
+
+  // Text fields, contenteditable roots included, in document order: those
+  // in view, or with `everywhere`, every one on the page that's shown.
+  function textEntries({ everywhere = false } = {}) {
     return [...document.querySelectorAll('input, textarea, [contenteditable]')].filter(
-      (el) => isTextEntry(el) && !el.readOnly && !el.parentElement?.isContentEditable && visibleRect(el),
+      (el) =>
+        isTextEntry(el) && !el.readOnly && !el.parentElement?.isContentEditable && (everywhere ? shown(el) : visibleRect(el)),
     );
   }
 

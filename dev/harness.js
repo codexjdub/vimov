@@ -91,6 +91,13 @@
       last = { command, options, count };
     },
     lastCommand: () => last,
+    // :off, :pass and :on, for this page, as the background page does them.
+    site: async ({ keys }) => {
+      const text = (await browser.storage.sync.get({ exclusions: '' })).exclusions;
+      const change = Vimov.keys.changeSite(text, location.href, keys);
+      await browser.storage.sync.set({ exclusions: change.text });
+      return change.message;
+    },
   };
 
   window.browser = {

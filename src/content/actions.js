@@ -48,6 +48,52 @@ Vimov.actions = (() => {
     if (href !== location.href) location.href = href;
   }
 
+  // After gi, until Esc or the focus leaves the text fields: Tab and
+  // Shift+Tab go to the next and previous text field on the page, skipping
+  // the buttons and links between and going round at the end. Everything
+  // else is typed, as in any field.
+  function fieldByField() {
+    const step = (dir) => {
+      const fields = dom.textEntries({ everywhere: true });
+      if (!fields.length) return;
+      const here = dom.deepActiveElement();
+      let i = fields.indexOf(here);
+      // From a field Vimov doesn't count, such as one in a shadow root: the
+      // next one after it in the page.
+      if (i === -1) {
+        const after = fields.findIndex((field) => here?.compareDocumentPosition?.(field) & Node.DOCUMENT_POSITION_FOLLOWING);
+        i = after === -1 ? (dir > 0 ? -1 : 0) : after - (dir > 0 ? 1 : 0);
+      }
+      const next = fields[(i + dir + fields.length) % fields.length];
+      next.focus();
+      if (next.localName === 'input') next.select?.(); // as Tab does
+      const rect = dom.visibleRect(next);
+      if (rect) ui.flash(rect);
+    };
+    // Gone to something that isn't a text field: a click, or the page.
+    const left = () => setTimeout(() => !dom.isEditable(dom.deepActiveElement()) && Vimov.mode.exit(mode));
+    const mode = {
+      name: 'fields',
+      status: 'Tab next field · Shift+Tab previous · Esc leave',
+      shield: false,
+      onKey(key) {
+        if (key === '<tab>' || key === '<s-tab>') {
+          step(key === '<tab>' ? 1 : -1);
+          return true;
+        }
+        if (key !== '<esc>') return false;
+        dom.deepActiveElement()?.blur?.();
+        Vimov.mode.exit(mode);
+        return true;
+      },
+      onExit() {
+        removeEventListener('focusout', left, true);
+      },
+    };
+    addEventListener('focusout', left, true);
+    Vimov.mode.enter(mode);
+  }
+
   return {
     scrollDown: line('y', 1),
     scrollUp: line('y', -1),
@@ -79,6 +125,7 @@ Vimov.actions = (() => {
       const el = fields[Math.min(n, fields.length) - 1];
       el.focus();
       ui.flash(dom.visibleRect(el));
+      fieldByField();
     },
 
     openUrl: (n, { url, newTab }) => {

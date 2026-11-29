@@ -37,9 +37,9 @@ test('a pair is split when one side is unmapped or remapped', () => {
   assert.strictEqual(row(alone, 'Scroll down / up'), undefined);
 });
 
-test('keys inside the vbar, find, the command line and hints come last', () => {
+test('keys inside the vbar, find, fields after gi, the command line and hints come last', () => {
   const categories = reference().map((s) => s.category);
-  assert.deepStrictEqual(categories.slice(-4), ['In the vbar', 'In find', 'In the command line', 'In link hints']);
+  assert.deepStrictEqual(categories.slice(-5), ['In the vbar', 'In find', 'After gi', 'In the command line', 'In link hints']);
   assert.deepStrictEqual(row(reference(), 'Next / previous match while typing').groups, [['<c-j>'], ['<c-k>']]);
 });
 

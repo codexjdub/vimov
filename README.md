@@ -33,12 +33,12 @@ keeps development files out of it. The listing text lives in
 | `K` `J` (or `gt` `gT`), `g0` `g$` | Next and previous tab; first and last tab |
 | `t`, `x` (or `ZZ`), `X`, `yt` | New, close, reopen and duplicate a tab |
 | `H` `L`, `r`, `gu` `gU`, `yy` `ym` | Back and forward, reload, up the URL, copy the URL (`ym` as a Markdown link) |
-| `}` `{` | Follow the page's "next" and "previous" links |
+| `'` `;` | Follow the page's "next" and "previous" links |
 | `p` `P` | Open the URL on the clipboard (or search for its text), here or in a new tab |
 | `gr`, `gs` | Open the page in Reader View; take a screenshot |
-| `i`, `gi` | Pass keys to the page until Esc; focus a text field |
+| `i`, `gi` | Pass keys to the page until Esc; focus a text field, then Tab goes from field to field |
 | `.` | Repeat the last command (other than scrolling) |
-| `:` | The command line: `:settings` opens the options page |
+| `:` | The command line: `:off`, `:pass f j k` and `:on` for the site you're on; `:settings` |
 
 A count repeats or scales a command: `5j`, `3K`. Holding `j`, `k`, `h` or `l`
 glides smoothly rather than jumping (unless smooth scrolling is off). Esc
@@ -53,6 +53,12 @@ Scrolling, `?` and `:` aren't repeated: `.` after `j` still repeats the `x`
 before it. Holding `.` down does it once, so a held key can't close a row of
 tabs. It's forgotten when Firefox quits.
 
+To fill in a form, `gi` puts you in the first text field on screen (`2gi` the
+second), and Tab and Shift+Tab then go from text field to text field, skipping
+the buttons, links, checkboxes and dropdowns between, and going round at the end. Fields
+further down the page count too. Esc leaves the field; clicking something that
+isn't a text field gives Tab back to the page.
+
 `?` lists every key with your own mappings, opposite commands on one row
 (`j / k  Scroll down / up`), then the keys inside the vbar, find, the command
 line and hints.
@@ -66,10 +72,11 @@ While a [Largitude](https://github.com/codexjdub/Largitude) popup is open,
 Vimov leaves every key to it, so Largitude's own keys (`?`, `o`, `r`, `f` and
 the rest) work.
 
-`}` looks for a link marked `rel="next"`, then one whose text starts with
+`'` looks for a link marked `rel="next"`, then one whose text starts with
 "Next" or "Newer" (or 下一页 and 下一章 in Chinese), or ends in an arrow such
-as `›` or `»`; `{` does the same for "Prev", "Previous" and "Older" (上一页,
-上一章). Vimium and Tridactyl use `]]` and `[[`;
+as `›` or `»`; `;` does the same for "Prev", "Previous" and "Older" (上一页,
+上一章). On a US keyboard neither needs Shift, and `;` sits left of `'`, as
+back sits before forward. Vimium and Tridactyl use `]]` and `[[`;
 Vimov leaves `[` and `]` alone because video speed extensions use them. To
 have them anyway, add `map ]] nextPage` and `map [[ previousPage`.
 
@@ -161,6 +168,12 @@ The toolbar button does this for the site you're on: click it to turn Vimov
 off there (it adds the site to excluded sites, and the button shows "off"),
 click again to turn it back on. If a pattern of your own covers the site, the
 button opens the options page instead of changing it.
+
+The command line does it from the keyboard: `:off` turns Vimov off on the
+site, and `:pass f j k` leaves just those keys to it (`github.com f j k` in
+excluded sites), which `:on` takes back. Once Vimov is off, it ignores every
+key there, `:` too, so the toolbar button turns it back on. Like the button,
+they never change a pattern of your own.
 
 `J` and `K` follow Firefox's tab layout: with vertical tabs, `J` goes down to
 the next tab and `K` up to the previous one (the help then says "down / up"),

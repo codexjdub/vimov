@@ -283,5 +283,43 @@ Vimov.keys = (() => {
     return [...kept, host].join('\n');
   }
 
-  return { fromEvent, parse, parseOptions, buildKeymap, parseExclusions, matchExclusion, siteExclusion, toggleSite, escapeRegExp };
+  // The exclusions text with the site's own line, `host` first on it, set
+  // to `keys`: null for the host alone, which turns Vimov off there, an
+  // array for keys to pass through, false for no line at all. A new line
+  // goes at the end; other lines are kept as they are.
+  function setSite(text, host, keys) {
+    const lines = String(text).split('\n');
+    const isHost = (line) => line.trim().split(/\s+/)[0].toLowerCase() === host;
+    const at = lines.findIndex(isHost);
+    const kept = lines.filter((line) => !isHost(line));
+    if (keys === false) return kept.join('\n');
+    const line = [host, ...(keys || [])].join(' ');
+    if (at !== -1) {
+      kept.splice(at, 0, line);
+      return kept.join('\n');
+    }
+    while (kept.length && !kept.at(-1).trim()) kept.pop();
+    return [...kept, line].join('\n');
+  }
+
+  // :off, :pass and :on for the page at `url`, with `keys` as for setSite():
+  // { text, message }, the exclusions text to save and what was done, in
+  // words. Throws, in words, for a page Vimov doesn't run on, and for a site
+  // covered by another line of the user's, which is never changed.
+  function changeSite(text, url, keys) {
+    const site = siteExclusion(text, url);
+    if (!site) throw new Error('Vimov doesn’t run on this page');
+    const { host, rule } = site;
+    if (rule && rule.pattern.toLowerCase() !== host) {
+      throw new Error(`“${rule.pattern}” in excluded sites covers ${host}. Change it on the options page`);
+    }
+    const changed = setSite(text, host, keys);
+    if (keys === false) {
+      return { text: changed, message: rule ? `Vimov has every key on ${host} again` : `Vimov already has every key on ${host}` };
+    }
+    if (keys === null) return { text: changed, message: `Vimov is off on ${host}. Click the toolbar button to turn it back on` };
+    return { text: changed, message: `Vimov leaves ${keys.join(' ')} to ${host}. Type :on to take ${keys.length === 1 ? 'it' : 'them'} back` };
+  }
+
+  return { fromEvent, parse, parseOptions, buildKeymap, parseExclusions, matchExclusion, siteExclusion, toggleSite, setSite, changeSite, escapeRegExp };
 })();

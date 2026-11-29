@@ -10,33 +10,47 @@ const ctx = run(load(SHARED), ['src/content/command.js']);
 const { resolve, entries, filter } = ctx.Vimov.commandLine;
 const ran = (text) => plain(resolve(text));
 
-test(':settings opens the options page, and is all the line takes', () => {
-  assert.deepStrictEqual(ran('settings'), { command: 'openOptions', options: {}, count: 1 });
-  assert.strictEqual(ran(' :Settings ').command, 'openOptions');
+test('the line takes :off, :pass with keys after it, :on and :settings', () => {
+  assert.deepStrictEqual(ran('off'), { word: 'off', args: [] });
+  assert.deepStrictEqual(ran(' :Pass f  j <c-d> '), { word: 'pass', args: ['f', 'j', '<c-d>'] });
+  assert.deepStrictEqual(ran('on'), { word: 'on', args: [] });
+  assert.deepStrictEqual(ran('settings'), { word: 'settings', args: [] });
   // Commands by name and Vim's words are gone: everything else has a key.
-  for (const word of ['scrollToTop', 'screenshot', 'q', 'tabnew', 'set']) assert.deepStrictEqual(ran(word), { error: `Not a command: ${word}` });
-  assert.deepStrictEqual(ran('reload hard=true'), { error: 'Not a command: reload' });
+  for (const word of ['scrollToTop', 'screenshot', 'q', 'tabnew', 'set']) {
+    assert.deepStrictEqual(ran(word), { error: `Not a command: ${word}`, unknown: true });
+  }
 });
 
-test('lines that can\'t run say why', () => {
+test('lines that can’t run say why', () => {
   assert.strictEqual(resolve(''), null);
   assert.strictEqual(resolve(' : '), null);
   assert.deepStrictEqual(ran('settings now'), { error: ':settings takes nothing after it' });
+  assert.deepStrictEqual(ran('off github.com'), { error: ':off takes nothing after it' });
+  assert.deepStrictEqual(ran('pass'), { error: 'Type the keys after it, such as :pass f j k' });
   // Only the line's own words: nothing from Object.prototype.
-  assert.deepStrictEqual(ran('constructor'), { error: 'Not a command: constructor' });
+  assert.deepStrictEqual(ran('constructor'), { error: 'Not a command: constructor', unknown: true });
 });
 
-test('the list offers each word, with any keys that do the same', () => {
+test('the list offers each word, whether keys follow it, and any keys that do the same', () => {
   const list = (keymap) => plain(entries(ctx.Vimov.keys.buildKeymap(keymap).bindings));
-  assert.deepStrictEqual(list(''), [{ line: 'settings', description: 'Open the options page', keys: [] }]);
-  assert.deepStrictEqual(list('map gO openOptions')[0].keys, ['gO']);
+  assert.deepStrictEqual(list(''), [
+    { line: 'off', description: 'Turn Vimov off on this site', args: false, keys: [] },
+    { line: 'pass', description: 'Leave some keys to this site, such as :pass f j k', args: true, keys: [] },
+    { line: 'on', description: 'Take back every key on this site, after :pass', args: false, keys: [] },
+    { line: 'settings', description: 'Open the options page', args: false, keys: [] },
+  ]);
+  assert.deepStrictEqual(list('map gO openOptions')[3].keys, ['gO']);
 });
 
 test('typing narrows the list, by the word or by what it does', () => {
   const list = entries(ctx.Vimov.keys.buildKeymap('').bindings);
   const lines = (text) => plain(filter(list, text)).map((entry) => entry.line);
-  assert.deepStrictEqual(lines(' '), ['settings']);
+  assert.deepStrictEqual(lines(' '), ['off', 'pass', 'on', 'settings']);
   assert.deepStrictEqual(lines(':se'), ['settings']);
+  assert.deepStrictEqual(lines('o'), ['off', 'on', 'settings']);
   assert.deepStrictEqual(lines('options'), ['settings']);
+  assert.deepStrictEqual(lines('key'), ['pass', 'on']);
   assert.deepStrictEqual(lines('scroll'), []);
+  // Typing after a word keeps its row, whatever the keys are.
+  assert.deepStrictEqual(lines('pass x y'), ['pass']);
 });

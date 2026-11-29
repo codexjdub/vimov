@@ -78,9 +78,9 @@ Mappings are plain lines on the options page, checked as you type:
 Turn Vimov off on sites with their own shortcuts, or let just a few keys through:
 <code>mail.google.com</code>
 <code>*.youtube.com f j k l</code>
-Or click the toolbar button to turn Vimov off for the site you're on, and again to turn it back on.
+Or click the toolbar button to turn Vimov off for the site you're on, and again to turn it back on. From the keyboard, type :off, or :pass f j k to leave just those keys to the site (:on takes them back).
 
-Typing in a text field always goes to the page; Esc leaves the field. Press i to send every key to the page until Esc.
+Typing in a text field always goes to the page; Esc leaves the field. gi jumps into a text field, and Tab then goes from field to field, skipping buttons and links. Press i to send every key to the page until Esc.
 
 Vimov collects no data and makes no network requests. Your tabs, bookmarks and history are only searched on your computer, and the weekly counts on the options page (links followed, distance scrolled, tabs switched) stay there too.
 

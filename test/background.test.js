@@ -426,3 +426,19 @@ test('. finds the last command from any tab, and after the page was unloaded', a
   const later = setup({ session: page.session });
   assert.deepStrictEqual(await ask(later, { cmd: 'lastCommand' }, 3), last);
 });
+
+test(':off, :pass and :on change the tab’s site and say so, or say why not', async () => {
+  const tab = { id: 1, active: true, url: 'https://github.com/codexjdub/vimov' };
+  const { browser, stored, button } = setup({ exclusions: '*.google.com j k', tabs: [tab] });
+  const ask = async (keys, from = tab) => plain((await browser.runtime.onMessage.fire({ cmd: 'site', keys }, { tab: from }))[0]);
+  assert.deepStrictEqual(await ask(['t', 's']), { ok: true, result: 'Vimov leaves t s to github.com. Type :on to take them back' });
+  assert.strictEqual(stored.exclusions, '*.google.com j k\ngithub.com t s');
+  await settle();
+  assert.strictEqual(button[1].title, 'Vimov passes t s to this page (“github.com” in excluded sites). Click to change it');
+  assert.deepStrictEqual(await ask(false), { ok: true, result: 'Vimov has every key on github.com again' });
+  assert.strictEqual(stored.exclusions, '*.google.com j k');
+  // A pattern of your own is left for you to change.
+  const mail = { id: 2, url: 'https://mail.google.com/' };
+  assert.deepStrictEqual(await ask(null, mail), { error: '“*.google.com” in excluded sites covers mail.google.com. Change it on the options page' });
+  assert.strictEqual(stored.exclusions, '*.google.com j k');
+});

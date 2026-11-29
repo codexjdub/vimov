@@ -1,6 +1,6 @@
 'use strict';
 
-// nextPage and previousPage (} and { by default): follow the link to the next
+// nextPage and previousPage (' and ; by default): follow the link to the next
 // or previous page of search results, a list or a series of articles.
 
 Vimov.pages = (() => {

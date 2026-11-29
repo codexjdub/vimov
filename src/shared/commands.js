@@ -110,7 +110,7 @@ globalThis.Vimov = globalThis.Vimov || {};
     // is a key already, and help and the command line only open a box.
     repeat: { category: 'Other', description: 'Repeat the last command, other than scrolling', repeats: false },
     showHelp: { category: 'Other', description: 'Show this help', repeats: false },
-    commandLine: { category: 'Other', description: 'Open the command line, where :settings opens the options page', repeats: false },
+    commandLine: { category: 'Other', description: 'Open the command line: :off, :pass and :on for this site, :settings', repeats: false },
     openOptions: { category: 'Other', description: 'Open the options page' },
   };
 

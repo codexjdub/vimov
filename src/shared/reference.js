@@ -46,6 +46,13 @@ Vimov.keyReference = (() => {
       ],
     },
     {
+      category: 'After gi',
+      rows: [
+        [[['<tab>'], ['<s-tab>']], 'Next / previous text field, skipping buttons and links'],
+        [[['<esc>']], 'Leave the field'],
+      ],
+    },
+    {
       category: 'In the command line',
       rows: [
         [[['<enter>']], 'Run the command'],

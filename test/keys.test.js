@@ -19,8 +19,8 @@ test('the default keymap builds cleanly', () => {
   assert.deepStrictEqual([keymap.errors, keymap.warnings], [[], []]);
   assert.deepStrictEqual(plain(keymap.bindings.get('B').options), { in: 'bookmarks', newTab: true });
   assert.strictEqual(keymap.bindings.get('o').command, 'search');
-  assert.strictEqual(keymap.bindings.get('}').command, 'nextPage');
-  assert.strictEqual(keymap.bindings.get('{').command, 'previousPage');
+  assert.strictEqual(keymap.bindings.get("'").command, 'nextPage');
+  assert.strictEqual(keymap.bindings.get(';').command, 'previousPage');
   // [ and ] are left to video speed extensions.
   assert(![...keymap.bindings.keys(), ...keymap.prefixes].some((id) => /[[\]]/.test(id)));
   assert.deepStrictEqual(plain(keymap.bindings.get('P').options), { newTab: true });
@@ -135,6 +135,37 @@ test('the toolbar button adds or removes the host on its own line', () => {
   assert.strictEqual(toggle('# mine\nmail.google.com j k\n\n', 'example.com'), '# mine\nmail.google.com j k\nexample.com');
   assert.strictEqual(toggle('a.com\nexample.com\nb.com', 'example.com'), 'a.com\nb.com');
   assert.strictEqual(toggle('  Example.com  \nexample.com j', 'example.com'), 'example.com j');
+});
+
+test(':off, :pass and :on set the site’s own line, in its place or at the end', () => {
+  const set = Vimov.keys.setSite;
+  assert.strictEqual(set('', 'example.com', null), 'example.com');
+  assert.strictEqual(set('a.com\n\n', 'example.com', ['f', 'j']), 'a.com\nexample.com f j');
+  assert.strictEqual(set('a.com\nExample.com f\nb.com', 'example.com', ['j', 'k']), 'a.com\nexample.com j k\nb.com');
+  assert.strictEqual(set('a.com\nexample.com j\nb.com', 'example.com', null), 'a.com\nexample.com\nb.com');
+  assert.strictEqual(set('# example.com\nexample.com j\nb.com', 'example.com', false), '# example.com\nb.com');
+});
+
+test(':off, :pass and :on say what they did, and leave your own patterns alone', () => {
+  const change = (text, url, keys) => {
+    try {
+      return plain(Vimov.keys.changeSite(text, url, keys));
+    } catch (err) {
+      return err.message;
+    }
+  };
+  const url = 'https://github.com/codexjdub/vimov';
+  assert.deepStrictEqual(change('a.com', url, null), {
+    text: 'a.com\ngithub.com', message: 'Vimov is off on github.com. Click the toolbar button to turn it back on',
+  });
+  assert.deepStrictEqual(change('a.com', url, ['t', 's']), {
+    text: 'a.com\ngithub.com t s', message: 'Vimov leaves t s to github.com. Type :on to take them back',
+  });
+  assert.strictEqual(change('', url, ['t']).message, 'Vimov leaves t to github.com. Type :on to take it back');
+  assert.deepStrictEqual(change('github.com t s\na.com', url, false), { text: 'a.com', message: 'Vimov has every key on github.com again' });
+  assert.deepStrictEqual(change('a.com', url, false), { text: 'a.com', message: 'Vimov already has every key on github.com' });
+  assert.strictEqual(change('*.github.com f', 'https://gist.github.com/', ['t']), '“*.github.com” in excluded sites covers gist.github.com. Change it on the options page');
+  assert.strictEqual(change('', 'about:addons', null), 'Vimov doesn’t run on this page');
 });
 
 test('keys pressed with Ctrl or Alt, on any layout', () => {
