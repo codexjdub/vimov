@@ -119,6 +119,14 @@ take them again with `sh dev/screenshots.sh` when the UI changes.
 In [`reviewer-notes.txt`](reviewer-notes.txt). The release workflow sends them
 with every version; paste them by hand only when uploading through the website.
 
+## Version notes (0.13.0)
+
+```
+- Next and previous page move from } and { to ' and ;, which need no Shift. To keep } and {, add "map } nextPage" and "map { previousPage" on the options page.
+- :off turns Vimov off on the site you're on, :pass f j k leaves it those keys, and :on takes every key back, as the toolbar button does.
+- After gi, Tab and Shift+Tab go from text field to text field, skipping the buttons and links between them. Esc leaves the field.
+```
+
 ## Version notes (0.12.0)
 
 ```
