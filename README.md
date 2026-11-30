@@ -1,8 +1,36 @@
 # Vimov
 
 Vim-style keyboard browsing for Firefox: scrolling, link hints, find, one
-search box for tabs, bookmarks and history, and tab commands, with a small
-config language that's easy to read.
+search box for tabs, bookmarks, history and the web, tab commands, full-page
+screenshots, and a command line, with a small config language that's easy to
+read.
+
+## Features
+
+- **Scrolling** with `j` `k` `h` `l`, by half pages and to either end, gliding
+  smoothly while a key is held, in the page or the panel you last clicked in.
+- **Link hints**: press `f` and type the label beside a link, button or field to
+  click it, or open it in a new tab or copy its URL.
+- **Find** in the page, starting from where you're reading, with every match
+  highlighted.
+- **The vbar**: one box for open tabs, bookmarks, tabs closed lately, history and
+  a web search, with pages you visit often and lately ranked higher.
+- **Tabs**: next and previous (following Firefox's vertical tabs), first and
+  last, new, close, reopen, duplicate, move and pin, each showing for a moment
+  where you landed.
+- **Pages**: back and forward, the page's own "next" and "previous" links, up
+  the URL, reload, copy the URL or a Markdown link, open the URL on the
+  clipboard, Reader View.
+- **Screenshots** from the top of the page down to as far as you've scrolled,
+  feeds included.
+- **Forms**: `gi` goes to a text field, then Tab goes from field to field.
+- **Repeat** the last command with `.`, in whichever tab you're on.
+- **Per site**: turn Vimov off, or leave some keys to the site, with the
+  toolbar button, `:off`, `:pass` and `:on`, or a list of excluded sites.
+- **Your own keys**: map, unmap and set options for any command; `?` lists them
+  all, and a pause in a sequence shows the keys that can follow.
+- **Your week with Vimov**: links followed, distance scrolled and tabs switched,
+  counted on this computer only.
 
 ## Try it
 
@@ -24,27 +52,107 @@ keeps development files out of it. The listing text lives in
 
 ## Keys
 
+Every key can be changed on the options page (see [Configure](#configure)), and
+`?` on any page lists them with your own mappings.
+
+### Scrolling
+
 | Keys | Does |
 | --- | --- |
-| `j` `k` `h` `l`, `d` `u`, `gg` `G` | Scroll; half page; top and bottom |
-| `f`, `F`, `yf` | Link hints: click, open in a new tab, copy the URL |
-| `/`, `n` `N` | Find in page; next and previous match (Ctrl+J and Ctrl+K while typing) |
-| `o` `O`, `b` `B`, `T` | Search tabs, bookmarks, history and the web in the vbar; bookmarks only; open tabs only |
-| `K` `J` (or `gt` `gT`), `g0` `g$` | Next and previous tab; first and last tab |
-| `t`, `x` (or `ZZ`), `X`, `yt` | New, close, reopen and duplicate a tab |
-| `H` `L`, `r`, `gu` `gU`, `yy` `ym` | Back and forward, reload, up the URL, copy the URL (`ym` as a Markdown link) |
-| `'` `;` | Follow the page's "next" and "previous" links |
-| `p` `P` | Open the URL on the clipboard (or search for its text), here or in a new tab |
-| `gr`, `gs` | Open the page in Reader View; take a screenshot |
-| `i`, `gi` | Pass keys to the page until Esc; focus a text field, then Tab goes from field to field |
-| `.` | Repeat the last command (other than scrolling) |
-| `:` | The command line: `:off`, `:pass f j k` and `:on` for the site you're on; `:settings` |
+| `j` `k` | Scroll down and up |
+| `h` `l` | Scroll left and right |
+| `d` `u` | Scroll down and up half a page |
+| `gg` `G` | Go to the top and the bottom |
+| `zH` `zL` | Scroll all the way left and right |
 
-A count repeats or scales a command: `5j`, `3K`. Holding `j`, `k`, `h` or `l`
-glides smoothly rather than jumping (unless smooth scrolling is off). Esc
-leaves a text field, closes hints or find, and clears find highlights. After
-`J`, `K`, `g0`, `g$`, `<<` or `>>`, the tab you land on says where it is for a
-moment ("Tab 4 of 9"), with a dot sliding over from the tab you left.
+### Pages
+
+| Keys | Does |
+| --- | --- |
+| `H` `L` | Go back and forward in history |
+| `r`, `R` | Reload; reload without the cache |
+| `gu`, `gU` | Go up one level in the URL; go to the site's root |
+| `'` `;` | Follow the page's "next" and "previous" links |
+| `yy`, `ym` | Copy the URL; copy the page as a Markdown link, `[Title](url)` |
+| `p` `P` | Open the URL on the clipboard (or search for its text), here or in a new tab |
+| `gr` | Open the page in Reader View |
+| `gs` | Take a screenshot (see [Screenshots](#screenshots)) |
+| `gi` | Focus the first text field in view (`2gi` the second); Tab then goes from field to field |
+| `i` | Pass every key to the page until Esc |
+
+### Links and find
+
+| Keys | Does |
+| --- | --- |
+| `f` | Link hints: click a link, button or field |
+| `F` | Link hints: open a link in a new background tab |
+| `yf` | Link hints: copy a link's URL |
+| `/` | Find in the page |
+| `n` `N` | Go to the next and previous match |
+
+### Search
+
+| Keys | Does |
+| --- | --- |
+| `o` `O` | Search tabs, bookmarks, closed tabs, history and the web in the vbar, opening the result here or in a new tab |
+| `b` `B` | Search bookmarks only, here or in a new tab |
+| `T` | Search open tabs only |
+
+### Tabs
+
+| Keys | Does |
+| --- | --- |
+| `K` `J` (or `gt` `gT`) | Go to the next and previous tab (with tabs down the side, `J` is next and `K` previous) |
+| `g0` `g$` | Go to the first and last tab |
+| `t` | Open a new tab |
+| `x` (or `ZZ`) | Close the tab |
+| `X` | Reopen the last closed tab |
+| `yt` | Duplicate the tab |
+| `<<` `>>` | Move the tab left and right (up and down with tabs down the side) |
+| Alt+P | Pin or unpin the tab |
+
+### Other
+
+| Keys | Does |
+| --- | --- |
+| `.` | Repeat the last command, other than scrolling |
+| `?` | List every key, with your own mappings |
+| `:` | The command line: `:off`, `:pass f j k` and `:on` for the site you're on; `:settings` (see [The command line](#the-command-line)) |
+| Esc | Leave a text field, close hints or find, and clear find's highlights |
+
+### Commands without a key
+
+These are on the options page for you to map, as in `map gm openUrl url=https://mail.google.com`:
+
+| Command | Does |
+| --- | --- |
+| `scrollPageDown`, `scrollPageUp` | Scroll down and up a whole page |
+| `openUrl url=…` | Open that address (`newTab=true` for a new tab) |
+| `openOptions` | Open the options page, as `:settings` does |
+| `linkHints action=newTabFg` | Open a link in a new tab and switch to it |
+| `linkHints action=hover`, `action=focus` | Hover over or focus an element |
+| `search in=history`, `in=closed` | Search only history, or only the tabs closed lately |
+
+### Inside Vimov's boxes
+
+These keys can't be changed.
+
+| Where | Keys |
+| --- | --- |
+| The vbar | Ctrl+J and Ctrl+K (or Tab and Shift+Tab, or the arrow keys) move down and up the results; Enter opens one, Shift+Enter in a new tab (or here, from `O` and `B`); Shift+Delete closes a tab or removes a history entry or closed tab; `*` `%` `^` `-` `?` limit the search; Esc closes it |
+| Find | Type to search; Enter goes to the match, and Enter again follows a link there; Ctrl+J and Ctrl+K go to the next and previous match while typing; Esc goes back to where you were |
+| Link hints | Type a label; Backspace takes back the last letter; Esc or a click cancels |
+| After `gi` | Tab and Shift+Tab go to the next and previous text field; Esc leaves the field |
+| The command line | Enter runs it; Tab and Shift+Tab fill in a command from the list, and a click runs one (or fills in `pass`); Esc, or Backspace on an empty line, closes it |
+| The help (`?`) | `/` filters it (Enter keeps the filter, Esc drops it); `j` `k` `d` `u` scroll it; Esc or `?` closes it |
+| After `i` | Esc gives the keys back to Vimov |
+| A screenshot | Esc, scrolling or a click stops it |
+
+A count repeats or scales a command: `5j` scrolls five steps, `3K` goes three
+tabs on. Holding `j`, `k`, `h` or `l` glides smoothly rather than jumping
+(unless smooth scrolling is off). After `J`, `K`, `g0`, `g$`, `<<` or `>>`, the
+tab you land on says where it is for a moment ("Tab 4 of 9"), with a dot
+sliding over from the tab you left.
 
 `.` repeats the last command in whichever tab you're on, so `x` then `.`
 closes the next tab too, and `>>` then `.` moves a tab one further. It keeps
@@ -85,6 +193,24 @@ have them anyway, add `map ]] nextPage` and `map [[ previousPage`.
 Firefox doesn't let extensions into Reader View, so Vimov's keys don't work
 there. Leave it with Firefox's own shortcut (Ctrl+Alt+R, or ⌘⌥R on a Mac),
 the Reader View button in the address bar, or the back button.
+
+## The command line
+
+`:` opens a line at the bottom of the page, with every command it takes listed
+above it:
+
+| Command | Does |
+| --- | --- |
+| `:off` | Turn Vimov off on the site you're on |
+| `:pass f j k` | Leave just those keys to the site |
+| `:on` | Take every key back, after `:pass` |
+| `:settings` | Open the options page |
+
+Typing narrows the list, by a command's name or by words in what it does
+(`:options`); the line says what Enter will do, or what's wrong. Typed in an
+iframe, `:` opens the line in the page around it, since that's the site these
+change. More on [turning Vimov off on a site](#turning-vimov-off-on-a-site)
+below.
 
 ## The vbar
 
@@ -134,8 +260,9 @@ screen, such as X, come out whole this way, where Firefox's own "Save full
 page" leaves them blank. Parts of the page that stay put while it scrolls, such
 as a top bar or a side menu, show only at the top; a header that sticks while
 its table scrolls past shows where the table starts. A scrollbar drawn over the
-page, as on a Mac, is left out. Esc stops it, and so does scrolling or clicking. A page too long for one image comes as a few, since
-Firefox keeps an image under 32,767 pixels tall.
+page, as on a Mac, is left out. Esc stops it, and so does scrolling or
+clicking. A page too long for one image comes as a few, since Firefox keeps an
+image under 32,767 pixels tall.
 
 In a web app that scrolls a panel rather than the page, such as Gmail, it takes
 the largest one you've scrolled. Frames in the page come out as they show on
@@ -153,23 +280,38 @@ map gm openUrl url=https://mail.google.com
 unmap x
 ```
 
-Commands take `option=value` settings, listed with every command on the options
-page. Excluded sites are a URL pattern per line, optionally followed by keys to
-pass through to the page:
+Each line is `map <keys> <command> [option=value …]`, `unmap <keys>`, or
+`unmapAll` to start from nothing; `#` starts a comment. Keys are the
+characters they type (`j`, `G`, `$`) or names in angle brackets (`<esc>`,
+`<enter>`, `<tab>`, `<space>`, `<up>`, `<f1>`), with modifiers before the key:
+`<c-d>` Ctrl, `<a-p>` Alt or Option, `<m-k>` Cmd, `<s-tab>` Shift with a named
+key. Sequences are written together: `gg`, `g<c-d>`. Every command, with its
+options and default keys, is listed on the options page.
 
-```
-mail.google.com
-*.youtube.com f j k l
-```
-
-An iframe follows the line for the page it's in, unless a line is for the
-iframe's own address: turning Vimov off on a site turns it off in the videos
-and editors embedded there too.
+The options page also sets the hint characters (`sadfjklewcmpgh` by default;
+labels are built from them in order), the step for `j` and `k` (60 pixels),
+smooth scrolling, and which way `J` and `K` go through your tabs.
 
 The options page also shows your week with Vimov: links followed with hints,
 the distance scrolled with Vimov's keys and tabs switched with them, since
 Monday, with last week's beside them. They're counted on this computer only
 (in `storage.local`) and never sent anywhere.
+
+### Turning Vimov off on a site
+
+Excluded sites are a URL pattern per line, optionally followed by keys to
+pass through to the page. `*` matches anything within the site name or the
+path, and a pattern without a path covers the whole site:
+
+```
+mail.google.com
+*.youtube.com f j k l
+https://docs.google.com/*
+```
+
+An iframe follows the line for the page it's in, unless a line is for the
+iframe's own address: turning Vimov off on a site turns it off in the videos
+and editors embedded there too.
 
 The toolbar button does this for the site you're on: click it to turn Vimov
 off there (it adds the site to excluded sites, and the button shows "off"),
@@ -181,9 +323,9 @@ site, and `:pass f j k` leaves just those keys to it (`github.com f j k` in
 excluded sites), which `:on` takes back. Once Vimov is off, it ignores every
 key there, `:` too, so the toolbar button turns it back on, as it does after
 `:pass` with `:` among the keys. A key Vimov doesn't know, such as `<foo>`,
-isn't saved. Like the button, they never change a pattern of your own. Typed in
-an iframe, `:` opens the command line in the page around it, the page these
-are for.
+isn't saved. Like the button, they never change a pattern of your own.
+
+### Vertical tabs
 
 `J` and `K` follow Firefox's tab layout: with vertical tabs, `J` goes down to
 the next tab and `K` up to the previous one (the help then says "down / up"),
