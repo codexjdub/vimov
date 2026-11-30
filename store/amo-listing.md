@@ -119,6 +119,12 @@ take them again with `sh dev/screenshots.sh` when the UI changes.
 In [`reviewer-notes.txt`](reviewer-notes.txt). The release workflow sends them
 with every version; paste them by hand only when uploading through the website.
 
+## Version notes (0.14.1)
+
+```
+- No change to how Vimov works. The README now lists every feature and key, including the keys inside the search box, find, hints and the command line, and the commands you can give a key yourself.
+```
+
 ## Version notes (0.14.0)
 
 ```
