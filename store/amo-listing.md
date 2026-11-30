@@ -119,6 +119,17 @@ take them again with `sh dev/screenshots.sh` when the UI changes.
 In [`reviewer-notes.txt`](reviewer-notes.txt). The release workflow sends them
 with every version; paste them by hand only when uploading through the website.
 
+## Version notes (0.14.0)
+
+```
+- Turning Vimov off on a site, with the toolbar button or :off, turns it off in the videos and editors embedded there too.
+- : opens the command line in the page itself, even from an embedded frame, so its list isn't cut off.
+- Hints, the vbar, find and the command line work over a site's own dialogs and pop-ups.
+- After gi, Tab stays among a dialog's fields, skips disabled ones, and leaves Tab to code editors and suggestion lists.
+- :pass won't save a key it doesn't know, such as <foo>.
+- Screenshots show a sticky header where its section starts, catch the top of a panel above the window, leave out the scrollbar, and can still be opened after a while.
+```
+
 ## Version notes (0.13.0)
 
 ```
