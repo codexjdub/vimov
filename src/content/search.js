@@ -176,7 +176,7 @@ Vimov.search = (() => {
     ];
     panel.append(input, list, empty, footer);
     backdrop.append(panel);
-    ui.root().append(backdrop);
+    const takeOut = ui.box(backdrop);
 
     let results = [];
     let items = []; // the rows, one for each result
@@ -304,7 +304,7 @@ Vimov.search = (() => {
         }
       },
       onExit() {
-        backdrop.remove();
+        takeOut();
         if (!chosen) focused?.focus?.({ preventScroll: true });
       },
     };

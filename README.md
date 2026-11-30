@@ -56,8 +56,10 @@ tabs. It's forgotten when Firefox quits.
 To fill in a form, `gi` puts you in the first text field on screen (`2gi` the
 second), and Tab and Shift+Tab then go from text field to text field, skipping
 the buttons, links, checkboxes and dropdowns between, and going round at the end. Fields
-further down the page count too. Esc leaves the field; clicking something that
-isn't a text field gives Tab back to the page.
+further down the page count too; disabled ones, and those behind an open
+dialog, don't. A field that has a use for Tab keeps it: a code editor
+indenting, or a list of suggestions taking the one picked. Esc leaves the
+field; clicking something that isn't a text field gives Tab back to the page.
 
 `?` lists every key with your own mappings, opposite commands on one row
 (`j / k  Scroll down / up`), then the keys inside the vbar, find, the command
@@ -130,8 +132,9 @@ Vimov scrolls back to the top and down again a screen at a time, and takes a
 picture of each screen as it shows. Feeds that keep only the posts near the
 screen, such as X, come out whole this way, where Firefox's own "Save full
 page" leaves them blank. Parts of the page that stay put while it scrolls, such
-as a top bar or a side menu, show only at the top. Esc stops it, and so does
-scrolling or clicking. A page too long for one image comes as a few, since
+as a top bar or a side menu, show only at the top; a header that sticks while
+its table scrolls past shows where the table starts. A scrollbar drawn over the
+page, as on a Mac, is left out. Esc stops it, and so does scrolling or clicking. A page too long for one image comes as a few, since
 Firefox keeps an image under 32,767 pixels tall.
 
 In a web app that scrolls a panel rather than the page, such as Gmail, it takes
@@ -159,6 +162,10 @@ mail.google.com
 *.youtube.com f j k l
 ```
 
+An iframe follows the line for the page it's in, unless a line is for the
+iframe's own address: turning Vimov off on a site turns it off in the videos
+and editors embedded there too.
+
 The options page also shows your week with Vimov: links followed with hints,
 the distance scrolled with Vimov's keys and tabs switched with them, since
 Monday, with last week's beside them. They're counted on this computer only
@@ -172,8 +179,11 @@ button opens the options page instead of changing it.
 The command line does it from the keyboard: `:off` turns Vimov off on the
 site, and `:pass f j k` leaves just those keys to it (`github.com f j k` in
 excluded sites), which `:on` takes back. Once Vimov is off, it ignores every
-key there, `:` too, so the toolbar button turns it back on. Like the button,
-they never change a pattern of your own.
+key there, `:` too, so the toolbar button turns it back on, as it does after
+`:pass` with `:` among the keys. A key Vimov doesn't know, such as `<foo>`,
+isn't saved. Like the button, they never change a pattern of your own. Typed in
+an iframe, `:` opens the command line in the page around it, the page these
+are for.
 
 `J` and `K` follow Firefox's tab layout: with vertical tabs, `J` goes down to
 the next tab and `K` up to the previous one (the help then says "down / up"),

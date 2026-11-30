@@ -9,3 +9,9 @@
   background-color: #f59e0b;
   color: #1c1917;
 }
+
+/* Vimov's UI is a popover (ui.js), and every popover has a backdrop. A
+   page's own rule for backdrops mustn't shade the page under it. */
+vimov-ui::backdrop {
+  display: none !important;
+}

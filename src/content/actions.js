@@ -51,7 +51,8 @@ Vimov.actions = (() => {
   // After gi, until Esc or the focus leaves the text fields: Tab and
   // Shift+Tab go to the next and previous text field on the page, skipping
   // the buttons and links between and going round at the end. Everything
-  // else is typed, as in any field.
+  // else is typed, as in any field. The page has Tab first: a code editor
+  // indenting, or a suggestion list taking the one picked, keeps it.
   function fieldByField() {
     const step = (dir) => {
       const fields = dom.textEntries({ everywhere: true });
@@ -64,11 +65,27 @@ Vimov.actions = (() => {
         const after = fields.findIndex((field) => here?.compareDocumentPosition?.(field) & Node.DOCUMENT_POSITION_FOLLOWING);
         i = after === -1 ? (dir > 0 ? -1 : 0) : after - (dir > 0 ? 1 : 0);
       }
-      const next = fields[(i + dir + fields.length) % fields.length];
-      next.focus();
-      if (next.localName === 'input') next.select?.(); // as Tab does
-      const rect = dom.visibleRect(next);
-      if (rect) ui.flash(rect);
+      // A field can still turn the focus down (one a script just disabled),
+      // so on to the one after it, until one takes it.
+      for (let tries = 0; tries < fields.length; tries++) {
+        i = (i + dir + fields.length) % fields.length;
+        const next = fields[i];
+        next.focus();
+        if (dom.deepActiveElement() !== next) continue;
+        if (next.localName === 'input') next.select?.(); // as Tab does
+        const rect = dom.visibleRect(next);
+        if (rect) ui.flash(rect);
+        return;
+      }
+    };
+    // Tab as it bubbles up from the field, once the page's own listeners
+    // have had it.
+    const onTab = (event) => {
+      if (!event.isTrusted || event.defaultPrevented || event.isComposing) return;
+      const key = Vimov.keys.fromEvent(event);
+      if (key !== '<tab>' && key !== '<s-tab>') return;
+      event.preventDefault();
+      step(key === '<tab>' ? 1 : -1);
     };
     // Gone to something that isn't a text field: a click, or the page.
     const left = () => setTimeout(() => !dom.isEditable(dom.deepActiveElement()) && Vimov.mode.exit(mode));
@@ -77,20 +94,24 @@ Vimov.actions = (() => {
       status: 'Tab next field · Shift+Tab previous · Esc leave',
       shield: false,
       onKey(key) {
-        if (key === '<tab>' || key === '<s-tab>') {
-          step(key === '<tab>' ? 1 : -1);
-          return true;
+        // The page took the field away, which says nothing to focusout:
+        // this key is Vimov's, as if gi had never been typed.
+        if (!dom.isEditable(dom.deepActiveElement())) {
+          Vimov.mode.exit(mode);
+          return false;
         }
-        if (key !== '<esc>') return false;
+        if (key !== '<esc>') return false; // Tab goes to the page, then onTab
         dom.deepActiveElement()?.blur?.();
         Vimov.mode.exit(mode);
         return true;
       },
       onExit() {
         removeEventListener('focusout', left, true);
+        removeEventListener('keydown', onTab);
       },
     };
     addEventListener('focusout', left, true);
+    addEventListener('keydown', onTab);
     Vimov.mode.enter(mode);
   }
 
@@ -177,7 +198,9 @@ Vimov.actions = (() => {
     togglePinTab: tabCommand('togglePinTab'),
 
     showHelp: () => Vimov.help.open(),
-    commandLine: () => Vimov.commandLine.open(),
+    // In the top frame, like the vbar: what :off, :pass and :on change is
+    // the page in the tab, and an iframe can be too small for the list.
+    commandLine: () => (window.top === window ? Vimov.commandLine.open() : Vimov.bg('openCommandLine')),
     openOptions: () => Vimov.bg('openOptions'),
   };
 })();

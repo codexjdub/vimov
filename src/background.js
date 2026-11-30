@@ -52,9 +52,17 @@ const handlers = {
     if (!(await browser.tabs.get(tab.id)).isArticle) throw new Error('Reader View isn’t available for this page');
     return browser.tabs.toggleReaderMode(tab.id);
   },
-  // The vbar opens in the top frame, even when a key was pressed in an iframe.
+  // The vbar and the command line open in the top frame, even when a key was
+  // pressed in an iframe.
   openSearch: ({ in: source, newTab }, tab) =>
     browser.tabs.sendMessage(tab.id, { cmd: 'openSearch', in: source, newTab }, { frameId: 0 }),
+  openCommandLine: (_, tab) =>
+    browser.tabs.sendMessage(tab.id, { cmd: 'commandLine' }, { frameId: 0 }).catch(() => {
+      throw new Error('The command line can’t open on this page');
+    }),
+  // For an iframe, which follows the line in excluded sites for the page in
+  // its tab (src/content/main.js).
+  topUrl: (_, tab) => tab.url || '',
   search: ({ query, in: source }, tab) => Sources.search(query, { source, tab }),
   openResult: ({ result, newTab }, tab) => Sources.open(result, { newTab, tab }),
   removeResult: ({ result }) => Sources.remove(result),
@@ -74,7 +82,13 @@ const handlers = {
     return showButton(tab.id, tab.url);
   },
   // From the tab that shows a screenshot (src/shot/shot.js).
-  shotResult: ({ id }) => shotResults.get(id)?.shot ?? null,
+  shotResult: async ({ id }) => {
+    if (!shotResults.has(id)) {
+      const kept = await shelf((store) => store.get(id)).catch(() => null);
+      if (kept) shotResults.set(id, kept);
+    }
+    return shotResults.get(id)?.shot ?? null;
+  },
 };
 
 // Tabs in the window that aren't hidden (Firefox can hide tabs).
@@ -138,6 +152,50 @@ async function lastCommand() {
 const shots = new Map();
 const shotResults = new Map(); // id → { tabId, shot: { title, url, when, parts } }
 
+// Those taken are kept on a shelf in IndexedDB as well, as Firefox unloads
+// this page when it's been idle a while, and shotResults with it: the tab
+// that shows a screenshot can still be reloaded, or come back after Firefox
+// unloaded it. Not one of a private window's page, which mustn't be written
+// to disk. Each goes when its tab closes, and all of them when Firefox starts.
+// `act` gets the object store and returns a request; resolves to its result.
+let shelfOpened = null;
+function shelf(act, mode = 'readonly') {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(undefined); // as in the tests
+  shelfOpened ||= new Promise((resolve, reject) => {
+    const request = indexedDB.open('screenshots', 1);
+    request.onupgradeneeded = () => request.result.createObjectStore('shots');
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  }).catch((err) => {
+    shelfOpened = null; // tried again next time
+    throw err;
+  });
+  return shelfOpened.then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction('shots', mode);
+        const request = act(tx.objectStore('shots'));
+        tx.oncomplete = () => resolve(request?.result);
+        tx.onerror = tx.onabort = () => reject(tx.error);
+      }),
+  );
+}
+const shelve = (id, entry) => shelf((store) => store.put(entry, id), 'readwrite');
+// Every screenshot shown in tab `tabId`, taken off the shelf.
+const unshelve = (tabId) =>
+  shelf((store) => {
+    const cursor = store.openCursor();
+    cursor.onsuccess = () => {
+      const at = cursor.result;
+      if (!at) return;
+      if (at.value?.tabId === tabId) at.delete();
+      at.continue();
+    };
+    return cursor;
+  }, 'readwrite');
+const clearShelf = () => shelf((store) => store.clear(), 'readwrite');
+const shelfFailed = (err) => console.error('Vimov:', err);
+
 // A picture of the screen as it is now, added to the screenshot. The
 // toolbar button shows how far along it is.
 async function takeScreen({ top, rect, viewport, progress }, tab) {
@@ -174,6 +232,7 @@ async function finishShot(tab) {
     shotResults.set(id, entry);
     const url = `${browser.runtime.getURL('src/shot/shot.html')}#${id}`;
     entry.tabId = (await browser.tabs.create({ url, index: tab.index + 1, openerTabId: tab.id })).id;
+    if (!tab.incognito) await shelve(id, entry).catch(shelfFailed);
   } finally {
     showButton(tab.id, tab.url).catch(() => {});
   }
@@ -182,7 +241,10 @@ async function finishShot(tab) {
 browser.tabs.onRemoved.addListener((tabId) => {
   shots.delete(tabId);
   for (const [id, { tabId: shown }] of shotResults) if (shown === tabId) shotResults.delete(id);
+  unshelve(tabId).catch(shelfFailed);
 });
+// Tabs from before have new ids, so what's on the shelf is no one's now.
+browser.runtime.onStartup.addListener(() => clearShelf().catch(shelfFailed));
 
 browser.runtime.onMessage.addListener((message, sender) => {
   const handler = Object.hasOwn(handlers, message?.cmd) ? handlers[message.cmd] : null;

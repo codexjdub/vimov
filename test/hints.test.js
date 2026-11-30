@@ -70,3 +70,19 @@ test('a link inside a clickable card still gets its label just before it', () =>
   const card = link(50, 500, 0, 300, { el: { contains: (el) => el === inner.el } });
   assert.deepStrictEqual(place([card, inner])[1], [82, 52.5]);
 });
+
+test('only a link followed counts toward “Your week with Vimov”: not one copied, hovered or focused', () => {
+  const counted = [];
+  const dom = { linkUrl: (el) => el.href || null, isEditable: (el) => !!el.field, click() {}, hover() {} };
+  const stub = {
+    dom, ui: { flash() {}, message() {} }, scroll: { setTarget() {} }, tally: (what) => counted.push(what), bg() {}, copyText() {},
+  };
+  const { hints } = load(['src/content/hints.js'], { Vimov: stub, innerWidth: 1000 }).Vimov;
+  const at = (el) => ({ el, rect: { left: 0, top: 0, right: 10, bottom: 10 } });
+  const link = { href: 'https://example.com/', focus() {} };
+  for (const action of ['copyUrl', 'hover', 'focus']) hints.activate(at(link), action);
+  hints.activate(at({ field: true, localName: 'input', focus() {} }), 'click'); // a text field, focused
+  assert.deepStrictEqual(counted, []);
+  for (const action of ['click', 'newTab', 'newTabFg']) hints.activate(at(link), action);
+  assert.deepStrictEqual(counted, ['links', 'links', 'links']);
+});

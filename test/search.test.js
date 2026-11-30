@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const { SHARED, load, run } = require('./helpers');
 
 const ctx = load(SHARED, { browser: {} });
-ctx.Vimov.ui = { el() {}, root() {}, message() {} };
+ctx.Vimov.ui = { el() {}, root() {}, box: () => () => {}, message() {} };
 run(ctx, ['src/content/search.js']);
 const { emptyText, closedWhen } = ctx.Vimov.search;
 

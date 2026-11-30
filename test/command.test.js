@@ -27,6 +27,9 @@ test('lines that can’t run say why', () => {
   assert.deepStrictEqual(ran('settings now'), { error: ':settings takes nothing after it' });
   assert.deepStrictEqual(ran('off github.com'), { error: ':off takes nothing after it' });
   assert.deepStrictEqual(ran('pass'), { error: 'Type the keys after it, such as :pass f j k' });
+  // Keys are checked as they're typed, and written as Vimov writes them.
+  assert.deepStrictEqual(ran('pass f <foo>'), { error: 'Unknown key <foo>' });
+  assert.deepStrictEqual(ran('pass <C-d> jj f'), { word: 'pass', args: ['<c-d>', 'j', 'f'] });
   // Only the line's own words: nothing from Object.prototype.
   assert.deepStrictEqual(ran('constructor'), { error: 'Not a command: constructor', unknown: true });
 });

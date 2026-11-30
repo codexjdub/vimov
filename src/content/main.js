@@ -26,11 +26,31 @@
     state.exclusionUrl = null;
   }
 
+  // An iframe follows the line in excluded sites for the page in the tab
+  // when none is for the iframe's own address: :off there, or the toolbar
+  // button, turns its iframes off too (an embedded video or editor). The
+  // background page says what that page is, as a frame from another site
+  // can't read it.
+  let topUrl = '';
+  function loadTopUrl() {
+    if (window.top === window) return;
+    browser.runtime.sendMessage({ cmd: 'topUrl' }).then(
+      (response) => {
+        const url = (response?.ok && response.result) || '';
+        if (url === topUrl) return;
+        topUrl = url;
+        state.exclusionUrl = null; // looked up again
+      },
+      () => {}, // as if it were a page of its own
+    );
+  }
+
   function loadSettings() {
     Promise.all([
       browser.storage.sync.get(Vimov.DEFAULT_SETTINGS),
       browser.storage.local.get({ firefoxVerticalTabs: false }),
     ]).then(([stored, local]) => applySettings(stored, local), () => applySettings({}));
+    loadTopUrl();
   }
 
   // The exclusion rule for this page, if any. Single-page apps change the URL
@@ -38,7 +58,10 @@
   function exclusion() {
     if (state.exclusionUrl !== location.href) {
       state.exclusionUrl = location.href;
-      state.exclusion = keys.matchExclusion(state.exclusions, location.href);
+      state.exclusion =
+        keys.matchExclusion(state.exclusions, location.href) ||
+        (topUrl && keys.matchExclusion(state.exclusions, topUrl)) ||
+        null;
     }
     return state.exclusion;
   }
@@ -143,9 +166,16 @@
 
     const modal = mode.current;
     if (modal) {
-      if (modal.onKey(key, event)) block(event, 'consume');
-      else if (modal.shield !== false) block(event, 'shield');
-      return;
+      if (modal.onKey(key, event)) {
+        block(event, 'consume');
+        return;
+      }
+      // A mode that ended without taking the key (gi's, when its field was
+      // taken away) leaves it to Vimov's keys below.
+      if (mode.current) {
+        if (modal.shield !== false) block(event, 'shield');
+        return;
+      }
     }
 
     if (viewerOpen()) {
@@ -223,12 +253,13 @@
   browser.storage.onChanged.addListener((changes, area) => {
     if (area === 'sync' || (area === 'local' && changes.firefoxVerticalTabs)) loadSettings();
   });
-  // From the background page: the vbar or a screenshot, asked for from an
-  // iframe in this tab, and where this tab is after a tab command brought
-  // it to the front.
+  // From the background page: the vbar, the command line or a screenshot,
+  // asked for from an iframe in this tab, and where this tab is after a tab
+  // command brought it to the front.
   browser.runtime.onMessage.addListener((message) => {
     if (window.top !== window) return;
     if (message?.cmd === 'openSearch') Vimov.search.open(message);
+    else if (message?.cmd === 'commandLine') Vimov.commandLine.open();
     else if (message?.cmd === 'screenshot') Vimov.screenshot.start();
     else if (message?.cmd === 'tabPosition') ui.tabPosition(message);
   });

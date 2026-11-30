@@ -212,11 +212,11 @@ Vimov.hints = (() => {
   function activate({ el, rect, dx = 0, dy = 0 }, action) {
     ui.flash({ left: rect.left + dx, top: rect.top + dy, right: rect.right + dx, bottom: rect.bottom + dy });
     Vimov.scroll.setTarget(el);
-    Vimov.tally('links');
     const url = dom.linkUrl(el);
     switch (action) {
       case 'newTab':
       case 'newTabFg':
+        Vimov.tally('links'); // for "Your week with Vimov"; copying or hovering isn't following
         if (url && /^https?:/.test(url)) Vimov.bg('openUrl', { url, active: action === 'newTabFg' });
         else dom.click(el);
         break;
@@ -243,6 +243,7 @@ Vimov.hints = (() => {
             }
           }
         } else {
+          Vimov.tally('links');
           dom.click(el);
         }
     }
@@ -323,5 +324,5 @@ Vimov.hints = (() => {
     Vimov.mode.enter(mode);
   }
 
-  return { start, makeLabels, place, spread };
+  return { start, activate, makeLabels, place, spread };
 })();

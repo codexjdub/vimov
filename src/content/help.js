@@ -70,7 +70,7 @@ Vimov.help = (() => {
     scroller.append(columns);
     panel.append(header, scroller);
     backdrop.append(panel);
-    ui.root().append(backdrop);
+    const takeOut = ui.box(backdrop);
     show();
     scroller.addEventListener('scroll', fadeIfMore, { passive: true });
     // The window changing size changes what fits.
@@ -107,7 +107,7 @@ Vimov.help = (() => {
       },
       onExit() {
         resized.disconnect();
-        backdrop.remove();
+        takeOut();
         if (tookFocus) focused?.focus?.({ preventScroll: true });
       },
     };

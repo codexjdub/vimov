@@ -16,6 +16,7 @@ function setup({
   browserInfo = { name: 'Firefox' }, // Zen adds `zen`
   capture = async () => 'data:image/png;base64,screen', // tabs.captureVisibleTab
   session = {}, // storage.session, kept while Firefox runs
+  indexedDB, // a stand-in, from shelf(); none by default
 } = {}) {
   const opened = [];
   const captured = []; // [windowId, options] for each picture taken
@@ -95,6 +96,7 @@ function setup({
     fetch: async (url) => ({ blob: async () => ({ url }) }),
     createImageBitmap: async (blob) => ({ from: blob.url, close() {} }),
     crypto: { randomUUID: () => `shot-${stitched.length}` },
+    ...(indexedDB && { indexedDB }),
   });
   // Joining the pictures (src/stitch.js), as a stand-in that keeps what it's given.
   ctx.Vimov.Stitcher = class {
@@ -116,6 +118,66 @@ function setup({
   };
   run(ctx, ['src/shared/stats.js', 'src/background.js']);
   return { browser, opened, sent, stored, local, button, captured, stitched, session };
+}
+
+// IndexedDB, enough for the screenshots the background page keeps: each
+// database a Map of stores, each store a Map, in `databases`, which outlast
+// the background page as Firefox's do. Every request answers a moment later.
+function shelf(databases = new Map()) {
+  const later = (fn) => setImmediate(fn);
+  const transaction = (data) => {
+    const tx = {};
+    let pending = 0;
+    const done = () => --pending || later(() => tx.oncomplete?.());
+    const ask = (fn) => {
+      const request = {};
+      pending++;
+      later(() => {
+        request.result = fn();
+        request.onsuccess?.();
+        done();
+      });
+      return request;
+    };
+    const store = {
+      get: (key) => ask(() => data.get(key)),
+      put: (value, key) => ask(() => (data.set(key, structuredClone(value)), key)),
+      clear: () => ask(() => data.clear()),
+      openCursor() {
+        const request = {};
+        const keys = [...data.keys()];
+        pending++;
+        const next = () => later(() => {
+          const key = keys.shift();
+          request.result = key === undefined ? null : { value: data.get(key), delete: () => data.delete(key), continue: next };
+          request.onsuccess?.();
+          if (key === undefined) done();
+        });
+        next();
+        return request;
+      },
+    };
+    tx.objectStore = () => store;
+    return tx;
+  };
+  return {
+    databases,
+    open(name) {
+      const request = {};
+      later(() => {
+        const fresh = !databases.has(name);
+        if (fresh) databases.set(name, new Map());
+        const stores = databases.get(name);
+        request.result = {
+          createObjectStore: (store) => stores.set(store, new Map()),
+          transaction: (store) => transaction(stores.get(store)),
+        };
+        if (fresh) request.onupgradeneeded?.();
+        request.onsuccess?.();
+      });
+      return request;
+    },
+  };
 }
 
 // This week's Monday, as stats.js writes it.
@@ -413,6 +475,61 @@ test('from an iframe, a screenshot is taken in the top frame', async () => {
   const { browser, sent } = setup();
   await browser.runtime.onMessage.fire({ cmd: 'startScreenshot' }, { tab: { id: 1 } });
   assert.deepStrictEqual(plain(sent), [[1, { cmd: 'screenshot' }, { frameId: 0 }]]);
+});
+
+test('a screenshot is kept on a shelf too, for its tab to find after Firefox unloaded the background page', async () => {
+  const idb = shelf();
+  const tab = { id: 1, index: 0, windowId: 1, url: 'https://example.com/' };
+  const ask = async (page, message, from = tab) => plain((await page.browser.runtime.onMessage.fire(message, { tab: from }))[0]);
+  const rect = { left: 0, top: 0, width: 1000, height: 800 };
+  const page = setup({ indexedDB: idb });
+  await ask(page, { cmd: 'shotStart', width: 1000, height: 800, title: 'A page', url: tab.url });
+  await ask(page, { cmd: 'shotTake', top: 0, rect, viewport: 1000, progress: 1 });
+  await ask(page, { cmd: 'shotFinish' });
+  const kept = [...idb.databases.get('screenshots').get('shots').values()];
+  assert.deepStrictEqual(kept.map((entry) => [entry.tabId, entry.shot.title, entry.shot.parts]), [[101, 'A page', ['png 1']]]);
+
+  // A new background page, with nothing in memory.
+  const later = setup({ indexedDB: idb });
+  const shown = await ask(later, { cmd: 'shotResult', id: 'shot-1' });
+  assert.deepStrictEqual([shown.result.title, shown.result.parts], ['A page', ['png 1']]);
+  await later.browser.tabs.onRemoved.fire(7); // some other tab
+  await settle();
+  assert.strictEqual(idb.databases.get('screenshots').get('shots').size, 1);
+  await later.browser.tabs.onRemoved.fire(101); // the one showing it
+  await settle();
+  assert.strictEqual(idb.databases.get('screenshots').get('shots').size, 0);
+  assert.deepStrictEqual(await ask(setup({ indexedDB: idb }), { cmd: 'shotResult', id: 'shot-1' }), { ok: true, result: null });
+});
+
+test('a private window’s screenshot isn’t written to disk, and Firefox starting clears the shelf', async () => {
+  const idb = shelf();
+  const rect = { left: 0, top: 0, width: 1000, height: 800 };
+  const take = async (page, tab) => {
+    for (const message of [
+      { cmd: 'shotStart', width: 1000, height: 800 },
+      { cmd: 'shotTake', top: 0, rect, viewport: 1000, progress: 1 },
+      { cmd: 'shotFinish' },
+    ]) await page.browser.runtime.onMessage.fire(message, { tab });
+  };
+  const page = setup({ indexedDB: idb });
+  await take(page, { id: 1, index: 0, windowId: 1, url: 'https://example.com/', incognito: true });
+  assert.strictEqual(idb.databases.get('screenshots'), undefined); // never even opened
+  await take(page, { id: 1, index: 0, windowId: 1, url: 'https://example.com/' });
+  assert.strictEqual(idb.databases.get('screenshots').get('shots').size, 1);
+  await setup({ indexedDB: idb }).browser.runtime.onStartup.fire();
+  await settle();
+  assert.strictEqual(idb.databases.get('screenshots').get('shots').size, 0);
+});
+
+test('from an iframe, the command line opens in the top frame, and the iframe learns the tab’s address', async () => {
+  const tabs = [{ id: 1, index: 0, windowId: 1, active: true, url: 'https://example.com/watch' }, { id: 13, url: 'about:addons' }];
+  const { browser, sent } = setup({ tabs });
+  const ask = async (message, tab) => plain((await browser.runtime.onMessage.fire(message, { tab }))[0]);
+  assert.deepStrictEqual(await ask({ cmd: 'openCommandLine' }, tabs[0]), { ok: true });
+  assert.deepStrictEqual(plain(sent), [[1, { cmd: 'commandLine' }, { frameId: 0 }]]);
+  assert.deepStrictEqual(await ask({ cmd: 'openCommandLine' }, tabs[1]), { error: 'The command line can’t open on this page' });
+  assert.deepStrictEqual(await ask({ cmd: 'topUrl' }, tabs[0]), { ok: true, result: 'https://example.com/watch' });
 });
 
 test('. finds the last command from any tab, and after the page was unloaded', async () => {

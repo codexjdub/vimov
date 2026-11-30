@@ -37,7 +37,7 @@ function setup() {
     made.push(node);
     return node;
   };
-  ctx.Vimov.ui = { el, root: () => fakeElement('root'), setStatus() {}, message() {} };
+  ctx.Vimov.ui = { el, root: () => fakeElement('root'), box: () => () => {}, setStatus() {}, message() {} };
   run(ctx, ['src/shared/reference.js', 'src/content/core.js', 'src/content/help.js']);
   ctx.Vimov.state.keymap = ctx.Vimov.keys.buildKeymap('');
   ctx.Vimov.help.open();

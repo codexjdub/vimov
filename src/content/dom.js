@@ -38,11 +38,13 @@ Vimov.dom = (() => {
     return el;
   }
 
+  // :disabled covers a field in a disabled <fieldset> too, which can't take
+  // the focus any more than one disabled itself.
   function isTextEntry(el) {
     if (!el || el.nodeType !== 1) return false;
     if (el.isContentEditable) return true;
-    if (el.localName === 'textarea') return !el.disabled;
-    if (el.localName === 'input') return TEXT_TYPES.has(el.type) && !el.disabled;
+    if (el.localName === 'textarea') return !el.matches(':disabled');
+    if (el.localName === 'input') return TEXT_TYPES.has(el.type) && !el.matches(':disabled');
     return false;
   }
 
@@ -87,20 +89,38 @@ Vimov.dom = (() => {
 
   // Whether el is drawn on the page, if not necessarily in view: not
   // hidden, see-through or too small to see, not pushed off the left of the
-  // page (spam traps hide there), and not taken out of the Tab order.
+  // page (spam traps hide there), not taken out of the Tab order, and not
+  // inert.
   function shown(el) {
     const r = el.getBoundingClientRect();
     if (r.width < 3 || r.height < 3 || r.right + scrollX <= 0) return false;
     if (el.hasAttribute('tabindex') && el.tabIndex < 0) return false;
+    if (el.closest('[inert]')) return false;
     return el.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) ?? true;
   }
 
+  // The open modal dialog (or fullscreen element) on top, or null. While
+  // one is open, nothing outside it can take the focus. The focus is in the
+  // top one when it's in any; otherwise the last opened is taken to be the
+  // last in the page.
+  function topModal() {
+    const modals = [...document.querySelectorAll(':modal')];
+    const focused = deepActiveElement();
+    return modals.findLast((modal) => composedContains(modal, focused)) ?? modals.at(-1) ?? null;
+  }
+
   // Text fields, contenteditable roots included, in document order: those
-  // in view, or with `everywhere`, every one on the page that's shown.
+  // in view, or with `everywhere`, every one on the page that's shown and
+  // not behind a modal dialog. (A dialog's backdrop already hides those
+  // behind it from the view.)
   function textEntries({ everywhere = false } = {}) {
+    const modal = everywhere ? topModal() : null;
     return [...document.querySelectorAll('input, textarea, [contenteditable]')].filter(
       (el) =>
-        isTextEntry(el) && !el.readOnly && !el.parentElement?.isContentEditable && (everywhere ? shown(el) : visibleRect(el)),
+        isTextEntry(el) &&
+        !el.readOnly &&
+        !el.parentElement?.isContentEditable &&
+        (everywhere ? shown(el) && (!modal || composedContains(modal, el)) : visibleRect(el)),
     );
   }
 
@@ -162,6 +182,7 @@ Vimov.dom = (() => {
     flatParent,
     deepActiveElement,
     deepElementFromPoint,
+    topModal,
     isTextEntry,
     isEditable,
     visibleRect,

@@ -24,6 +24,7 @@ Vimov.commandLine = (() => {
     pass: {
       description: 'Leave some keys to this site, such as :pass f j k',
       args: 'Type the keys after it, such as :pass f j k',
+      keys: true, // what's typed after it is keys, checked as you type
       what: (keys) => `Leave ${keys.join(' ')} to this site`,
       run: (keys) => site(keys)(),
     },
@@ -45,6 +46,13 @@ Vimov.commandLine = (() => {
     const spec = WORDS[name];
     if (spec.args && !args.length) return { error: spec.args };
     if (!spec.args && args.length) return { error: `:${name} takes nothing after it` };
+    if (spec.keys) {
+      try {
+        return { word: name, args: Vimov.keys.passKeys(args) };
+      } catch (err) {
+        return { error: err.message }; // "Unknown key <foo>"
+      }
+    }
     return { word: name, args };
   }
 
@@ -103,7 +111,7 @@ Vimov.commandLine = (() => {
     const list = ui.el('ol', 'commands');
     list.setAttribute('role', 'listbox');
     list.setAttribute('aria-label', 'Commands');
-    ui.root().append(list, bar);
+    const takeOut = ui.box(list, bar);
 
     const all = entries(Vimov.state.keymap.bindings);
     let shown = all; // the entries in the list, for what's typed
@@ -229,8 +237,7 @@ Vimov.commandLine = (() => {
         }
       },
       onExit() {
-        bar.remove();
-        list.remove();
+        takeOut();
         focused?.focus?.({ preventScroll: true });
       },
     };

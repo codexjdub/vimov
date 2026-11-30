@@ -168,6 +168,23 @@ test(':off, :pass and :on say what they did, and leave your own patterns alone',
   assert.strictEqual(change('', 'about:addons', null), 'Vimov doesn’t run on this page');
 });
 
+test(':pass keeps each key once, as Vimov writes it, and won’t save one that isn’t a key', () => {
+  const change = (keys, text = 'a.com') => {
+    try {
+      return plain(Vimov.keys.changeSite(text, 'https://github.com/', keys));
+    } catch (err) {
+      return err.message;
+    }
+  };
+  assert.deepStrictEqual(change(['<C-x>', 'f', 'ff', '<c-x>']), {
+    text: 'a.com\ngithub.com <c-x> f', message: 'Vimov leaves <c-x> f to github.com. Type :on to take them back',
+  });
+  // A bad key would spoil the whole line in excluded sites, so nothing's saved.
+  assert.strictEqual(change(['f', '<foo>']), 'Unknown key <foo>');
+  // With : passed too, :on can't be typed on the site.
+  assert.strictEqual(change([':', 'f']).message, 'Vimov leaves : f to github.com. Click the toolbar button to change that');
+});
+
 test('keys pressed with Ctrl or Alt, on any layout', () => {
   const key = (key, code, mods = {}) => Vimov.keys.fromEvent({
     key, code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, getModifierState: () => false, ...mods,

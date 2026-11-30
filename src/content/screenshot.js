@@ -95,25 +95,72 @@ Vimov.screenshot = (() => {
     await frame();
   }
 
-  // Parts that stay put while the page scrolls (a top bar, a side menu)
-  // show on the first screen only; on every screen after, they'd repeat.
-  // Not one the scroller is inside, which would take it along. `hidden`
-  // keeps what each one had, to put back.
-  function hideFixed(el, hidden) {
-    for (const node of document.querySelectorAll('body *')) {
-      if (hidden.has(node) || ui.owns(node) || node.contains(el)) continue;
-      const { position } = getComputedStyle(node);
-      if (position !== 'fixed' && position !== 'sticky') continue;
-      hidden.set(node, [node.style.getPropertyValue('visibility'), node.style.getPropertyPriority('visibility')]);
-      node.style.setProperty('visibility', 'hidden', 'important');
+  // Sets one of a node's own style properties for the screenshot, keeping
+  // what it had in `kept` (node → property → [value, priority]) to put back.
+  function override(node, property, value, kept) {
+    let own = kept.get(node);
+    if (!own) kept.set(node, (own = new Map()));
+    if (!own.has(property)) own.set(property, [node.style.getPropertyValue(property), node.style.getPropertyPriority(property)]);
+    node.style.setProperty(property, value, 'important');
+  }
+
+  // Puts back what override() changed: of one node, or with no node, of all.
+  function restore(kept, node) {
+    for (const [each, own] of node ? [[node, kept.get(node)]] : kept) {
+      if (!own) continue;
+      for (const [property, [value, priority]] of own) {
+        if (value) each.style.setProperty(property, value, priority);
+        else each.style.removeProperty(property);
+      }
+      kept.delete(each);
     }
   }
 
-  function unhide(hidden) {
-    for (const [node, [value, priority]] of hidden) {
-      if (value) node.style.setProperty('visibility', value, priority);
-      else node.style.removeProperty('visibility');
+  // Whether a sticky part is held at the screen's edge, away from where it
+  // sits in the page: measured where it is, and where it would be without
+  // sticking. Both before the page is drawn again, so nothing shows.
+  function stuck(node) {
+    const at = node.getBoundingClientRect().top;
+    const [value, priority] = [node.style.getPropertyValue('position'), node.style.getPropertyPriority('position')];
+    node.style.setProperty('position', 'static', 'important');
+    const natural = node.getBoundingClientRect().top;
+    if (value) node.style.setProperty('position', value, priority);
+    else node.style.removeProperty('position');
+    return Math.abs(at - natural) > 0.5;
+  }
+
+  // Parts that stay put while the page scrolls (a top bar, a side menu)
+  // show on the first screen only; on every screen after, they'd repeat.
+  // Not one the scroller is inside, which would take it along. A sticky
+  // part inside the scroller stays put only while it's stuck to the edge,
+  // so it's hidden just while it is, screen by screen: a table's header
+  // still shows where the table starts. `hidden` is as for override().
+  function hideFixed(el, hidden) {
+    for (const node of document.querySelectorAll('body *')) {
+      if (ui.owns(node) || node.contains(el)) continue;
+      const { position } = getComputedStyle(node);
+      if (position === 'sticky' && el.contains(node)) {
+        if (stuck(node)) override(node, 'visibility', 'hidden', hidden);
+        else restore(hidden, node);
+      } else if ((position === 'fixed' || position === 'sticky') && !hidden.has(node)) {
+        override(node, 'visibility', 'hidden', hidden);
+      }
     }
+  }
+
+  // A scrollbar drawn over the page, as on a Mac, would show in every
+  // screen, so it's hidden while the screenshot is taken. One that takes
+  // room of its own stays, as hiding it would move the page.
+  function hideScrollbar(el, kept) {
+    let across = innerWidth - el.clientWidth; // the room scrollbars take, each way
+    let down = innerHeight - el.clientHeight;
+    if (el !== docScroller()) {
+      const style = getComputedStyle(el);
+      const border = (side) => parseFloat(style[`border${side}Width`]) || 0;
+      across = el.offsetWidth - el.clientWidth - border('Left') - border('Right');
+      down = el.offsetHeight - el.clientHeight - border('Top') - border('Bottom');
+    }
+    if (across < 1 && down < 1) override(el, 'scrollbar-width', 'none', kept);
   }
 
   // Resolves to the error to show, or '' when it went through.
@@ -129,17 +176,27 @@ Vimov.screenshot = (() => {
   async function start() {
     if (job) return;
     const el = scroller();
+    let stopped = '';
+    const stop = (why) => (stopped ||= why);
+    job = { stop }; // from here, scrolling is the screenshot's, not yours
+    // A scroller whose top is above the window: the page moves down to it
+    // first, and back after, or the top of what it holds would be left out.
+    const page = docScroller();
+    const pageFrom = page.scrollTop;
+    if (el !== page) {
+      const above = el.getBoundingClientRect().top + el.clientTop;
+      if (above < 0) page.scrollTo({ top: pageFrom + above, behavior: 'instant' });
+    }
     const view = viewOf(el);
     if (!(view.width >= 1 && view.height >= 1)) {
+      page.scrollTo({ top: pageFrom, behavior: 'instant' });
+      job = null;
       ui.message('Nothing on screen to take a screenshot of');
       return;
     }
     const from = el.scrollTop;
     const end = Math.min(Math.max(seen.get(el) || 0, from + view.height), el.scrollHeight);
 
-    let stopped = '';
-    const stop = (why) => (stopped ||= why);
-    job = { stop };
     // Esc stops it; so does taking over with the mouse, or leaving the tab.
     const mode = {
       name: 'screenshot',
@@ -157,6 +214,9 @@ Vimov.screenshot = (() => {
     ui.setHidden(true);
 
     const hidden = new Map();
+    const scrollbar = new Map();
+    hideScrollbar(el, scrollbar);
+    if (el !== page) hideScrollbar(page, scrollbar); // drawn over the scroller's side
     let error = '';
     try {
       error = await send('shotStart', { width: view.width, height: end, title: document.title, url: location.href });
@@ -184,10 +244,15 @@ Vimov.screenshot = (() => {
     removeEventListener('wheel', onMouse, true);
     removeEventListener('mousedown', onMouse, true);
     document.removeEventListener('visibilitychange', onHidden);
-    unhide(hidden);
+    restore(hidden);
+    restore(scrollbar);
     el.scrollTo({ top: from, behavior: 'instant' });
+    if (page.scrollTop !== pageFrom) page.scrollTo({ top: pageFrom, behavior: 'instant' });
     ui.setHidden(false);
     Vimov.mode.exit(mode);
+    // The scroll events for going back come with the next frame; they're
+    // the screenshot's too, not how far you've been.
+    await Promise.race([frame(), sleep(100)]);
     job = null;
     if (error || stopped) {
       send('shotCancel');

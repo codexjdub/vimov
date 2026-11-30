@@ -78,7 +78,7 @@ Vimov.ui = (() => {
     .hud::after { content: attr(data-text); }
     /* In a narrow window the find bar's keys go above the bar, not beside it. */
     @media (max-width: 860px) {
-      .hud:has(~ .find) { bottom: 50px; left: 12px; right: auto; }
+      .hud:has(~ .find, ~ dialog .find) { bottom: 50px; left: 12px; right: auto; }
     }
 
     .next {
@@ -444,6 +444,19 @@ Vimov.ui = (() => {
     @media (max-width: 860px) {
       .commands { bottom: 88px; }
     }
+
+    /* Vimov's own modal dialog, over one of the page's (box() below): it
+       takes no room and draws nothing; what's in it is placed as ever. */
+    dialog.modal {
+      all: initial;
+      display: block;
+      position: fixed;
+      inset: 0 auto auto 0;
+      width: 0;
+      height: 0;
+      overflow: visible;
+    }
+    dialog.modal::backdrop { background: none; }
   `;
 
   // Elements are made as HTML even in an SVG or XML document, where
@@ -473,13 +486,26 @@ Vimov.ui = (() => {
   let message = '';
   let messageTimer = 0;
 
-  // An open modal dialog or fullscreen element covers the rest of the page
-  // and stops it taking focus, so the UI goes inside the topmost one. Not
-  // inside a video or other element that can't show children, though.
-  const NO_CHILDREN = new Set(['video', 'audio', 'img', 'canvas', 'iframe', 'embed', 'object']);
-  function container() {
-    const covering = [...document.querySelectorAll(':modal')].filter((node) => !NO_CHILDREN.has(node.localName));
-    return covering.at(-1) || document.documentElement;
+  // The UI is a popover that's always open, so it's in the top layer, over
+  // the page's own dialogs, menus and fullscreen video. What the page opens
+  // after it goes over it, so it's opened again, back on top, whenever the
+  // page has opened something since it last was. `above` is what was open.
+  let above = new Set();
+  const TOP_LAYER = ':modal, :popover-open, :fullscreen';
+  function raise() {
+    const open = [...document.querySelectorAll(TOP_LAYER)].filter((node) => node !== host);
+    const opened = open.some((node) => !above.has(node));
+    above = new Set(open);
+    try {
+      if (host.matches(':popover-open')) {
+        if (!opened) return;
+        host.hidePopover();
+      }
+      host.showPopover();
+    } catch {
+      // Not where popovers work (an SVG or XML document): drawn as a plain
+      // fixed element, over the page if not over its dialogs.
+    }
   }
 
   function getRoot() {
@@ -493,8 +519,10 @@ Vimov.ui = (() => {
         'left: 0 !important',
         'width: 0 !important',
         'height: 0 !important',
+        'overflow: visible !important',
         'z-index: 2147483647 !important',
       ].join(';');
+      node.popover = 'manual';
       const shadow = node.attachShadow({ mode: 'closed' });
       const line = el('div', 'hud');
       line.hidden = true;
@@ -503,10 +531,41 @@ Vimov.ui = (() => {
       [host, root, hud] = [node, shadow, line];
     }
     // Put the host back if the page dropped it (some rebuild their DOM
-    // wholesale), and move it in or out of a dialog that opened or closed.
-    const parent = container();
-    if (host.parentNode !== parent) parent.append(host);
+    // wholesale), and back on top if the page opened something over it.
+    const parent = document.documentElement;
+    if (host.parentNode !== parent) {
+      parent.append(host);
+      above = new Set();
+    }
+    raise();
     return root;
+  }
+
+  // A modal dialog of the page's keeps all outside it from taking the focus
+  // or a click, Vimov's UI too. So a box that needs them (the vbar, the find
+  // bar, the command line, the help) opens then in a modal dialog of
+  // Vimov's own, on top of it. Puts `nodes` in the UI, and returns a
+  // function that takes them out.
+  function box(...nodes) {
+    const shadow = getRoot();
+    if (!document.querySelector(':modal')) {
+      shadow.append(...nodes);
+      return () => nodes.forEach((node) => node.remove());
+    }
+    const dialog = el('dialog', 'modal');
+    dialog.append(...nodes);
+    // Esc is Vimov's, not the dialog's to close.
+    dialog.addEventListener('cancel', (event) => event.preventDefault());
+    shadow.append(dialog);
+    try {
+      dialog.showModal();
+    } catch {
+      // Shown, if not able to take the focus.
+    }
+    return () => {
+      if (dialog.open) dialog.close();
+      dialog.remove();
+    };
   }
 
   let tabsBox = null; // where the tab is, after a tab command
@@ -536,6 +595,7 @@ Vimov.ui = (() => {
   return {
     el,
     root: getRoot,
+    box,
     // Whether a node is Vimov's own UI, as the page sees it.
     owns: (node) => !!host && node === host,
 

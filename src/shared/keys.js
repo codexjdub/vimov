@@ -302,10 +302,16 @@ Vimov.keys = (() => {
     return [...kept, line].join('\n');
   }
 
+  // The keys typed after :pass, each once, as Vimov writes them ("<C-x>"
+  // is "<c-x>", "gg" is "g"). Throws, in words, for one that isn't a key,
+  // which would otherwise spoil the whole line in excluded sites.
+  const passKeys = (words) => [...new Set(words.flatMap((word) => parse(word)))];
+
   // :off, :pass and :on for the page at `url`, with `keys` as for setSite():
   // { text, message }, the exclusions text to save and what was done, in
-  // words. Throws, in words, for a page Vimov doesn't run on, and for a site
-  // covered by another line of the user's, which is never changed.
+  // words. Throws, in words, for a page Vimov doesn't run on, for a site
+  // covered by another line of the user's, which is never changed, and for
+  // a key that isn't one.
   function changeSite(text, url, keys) {
     const site = siteExclusion(text, url);
     if (!site) throw new Error('Vimov doesn’t run on this page');
@@ -313,13 +319,18 @@ Vimov.keys = (() => {
     if (rule && rule.pattern.toLowerCase() !== host) {
       throw new Error(`“${rule.pattern}” in excluded sites covers ${host}. Change it on the options page`);
     }
+    if (Array.isArray(keys)) keys = passKeys(keys);
     const changed = setSite(text, host, keys);
     if (keys === false) {
       return { text: changed, message: rule ? `Vimov has every key on ${host} again` : `Vimov already has every key on ${host}` };
     }
     if (keys === null) return { text: changed, message: `Vimov is off on ${host}. Click the toolbar button to turn it back on` };
-    return { text: changed, message: `Vimov leaves ${keys.join(' ')} to ${host}. Type :on to take ${keys.length === 1 ? 'it' : 'them'} back` };
+    // With : passed too, :on can't be typed there; the button opens the options.
+    const back = keys.includes(':')
+      ? 'Click the toolbar button to change that'
+      : `Type :on to take ${keys.length === 1 ? 'it' : 'them'} back`;
+    return { text: changed, message: `Vimov leaves ${keys.join(' ')} to ${host}. ${back}` };
   }
 
-  return { fromEvent, parse, parseOptions, buildKeymap, parseExclusions, matchExclusion, siteExclusion, toggleSite, setSite, changeSite, escapeRegExp };
+  return { fromEvent, parse, parseOptions, buildKeymap, parseExclusions, matchExclusion, siteExclusion, toggleSite, setSite, passKeys, changeSite, escapeRegExp };
 })();

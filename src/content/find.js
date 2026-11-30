@@ -180,7 +180,7 @@ Vimov.find = (() => {
     input.setAttribute('aria-label', 'Find in page');
     const counter = ui.el('span', 'count');
     bar.append(input, counter);
-    ui.root().append(bar);
+    const takeOut = ui.box(bar);
 
     let matches = [];
     function update() {
@@ -229,7 +229,7 @@ Vimov.find = (() => {
       },
       onExit() {
         const query = input.value;
-        bar.remove();
+        takeOut();
         if (outcome === 'cancel' || !query) {
           clear();
           scrollTo(saved.x, saved.y);

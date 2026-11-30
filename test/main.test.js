@@ -7,7 +7,8 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { SHARED, load, run, event } = require('./helpers');
 
-async function setup(stored = {}, local = {}) {
+// `frame`: in an iframe at `url`, in a tab showing `top`.
+async function setup(stored = {}, local = {}, { frame = null } = {}) {
   const listeners = {};
   const body = { localName: 'body' };
   const field = { localName: 'input', blur() {} };
@@ -20,6 +21,7 @@ async function setup(stored = {}, local = {}) {
   let remembered = null;
   const sendMessage = async (message) => {
     if (message.cmd === 'remember') remembered = { command: message.command, options: message.options, count: message.count };
+    if (message.cmd === 'topUrl') return { ok: true, result: frame?.top };
     return message.cmd === 'lastCommand' ? { ok: true, result: remembered } : {};
   };
   const ctx = load(SHARED, {
@@ -33,9 +35,11 @@ async function setup(stored = {}, local = {}) {
       },
       runtime: { onMessage: event(), sendMessage },
     },
-    location: { href: 'https://example.com/' },
+    location: { href: frame?.url ?? 'https://example.com/' },
     addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
   });
+  ctx.window = ctx;
+  ctx.top = frame ? {} : ctx;
   ctx.Vimov.ui = { setStatus() {}, message: (text) => messages.push(text), showNext: (rows) => next.push(JSON.parse(JSON.stringify(rows))) };
   ctx.Vimov.dom = { deepActiveElement: () => page.active, isEditable: (el) => el === field };
   ctx.Vimov.find = { clear: () => false };
@@ -69,7 +73,7 @@ async function setup(stored = {}, local = {}) {
     await onChanged.fire(Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { newValue: v }])), area);
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
-  return { fire, press, page, body, field, ran, messages, next, change };
+  return { fire, press, page, body, field, ran, messages, next, change, mode: ctx.Vimov.mode };
 }
 
 test('a mapped key runs its command and is hidden from the page', async () => {
@@ -116,6 +120,41 @@ test('keys passed through to a site reach it, digits included', async () => {
   assert.deepStrictEqual([three.prevented, three.stopped, f.prevented], [false, false, false]);
   // 3 went to the page, so it isn't a count for j.
   assert.deepStrictEqual(ran, ['scrollDown:1']);
+});
+
+test('an iframe follows the line for the page in its tab, unless one is for the iframe', async () => {
+  const embed = { url: 'https://player.example.org/embed/1', top: 'https://example.com/watch' };
+  const off = await setup({ exclusions: 'example.com' }, {}, { frame: embed });
+  const [j] = off.press('j', 'KeyJ');
+  assert.deepStrictEqual([off.ran, j.prevented, j.stopped], [[], false, false]);
+
+  const passing = await setup({ exclusions: 'example.com f' }, {}, { frame: embed });
+  const [f] = passing.press('f', 'KeyF');
+  passing.press('j', 'KeyJ');
+  assert.deepStrictEqual([passing.ran, f.prevented], [['scrollDown:1'], false]);
+
+  const own = await setup({ exclusions: 'example.com\nplayer.example.org k' }, {}, { frame: embed });
+  own.press('j', 'KeyJ');
+  own.press('k', 'KeyK');
+  assert.deepStrictEqual(own.ran, ['scrollDown:1']);
+
+  // A page Vimov is on leaves its iframes on.
+  const on = await setup({ exclusions: 'example.net' }, {}, { frame: embed });
+  on.press('j', 'KeyJ');
+  assert.deepStrictEqual(on.ran, ['scrollDown:1']);
+});
+
+test('a mode that ends without taking a key leaves it to Vimov’s keys; one still on hides it', async () => {
+  const { press, ran, mode } = await setup();
+  const ending = { name: 'fields', shield: false, onKey: () => (mode.exit(ending), false) };
+  mode.enter(ending);
+  const [j] = press('j', 'KeyJ');
+  assert.deepStrictEqual([ran, j.prevented, mode.current], [['scrollDown:1'], true, null]);
+
+  const staying = { name: 'other', onKey: () => false };
+  mode.enter(staying);
+  const [k] = press('k', 'KeyK');
+  assert.deepStrictEqual([ran, k.prevented, k.stopped, mode.current], [['scrollDown:1'], false, true, staying]);
 });
 
 test('keys are left to Largitude while its popup is open', async () => {
