@@ -119,6 +119,13 @@ take them again with `sh dev/screenshots.sh` when the UI changes.
 In [`reviewer-notes.txt`](reviewer-notes.txt). The release workflow sends them
 with every version; paste them by hand only when uploading through the website.
 
+## Version notes (0.14.2)
+
+```
+- Pages can no longer see what you type in Vimov's boxes (the vbar, the command line, the find bar and the help's filter), nor what you paste or enter with an input method there. Key presses were already kept from them; the text events that come with typing weren't. In a tab that was open when Vimov updated, this starts once the page is reloaded.
+- A screenshot that's gone now says it's kept until its tab closes or Firefox restarts, and that gs takes it again.
+```
+
 ## Version notes (0.14.1)
 
 ```
