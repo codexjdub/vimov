@@ -486,6 +486,26 @@ Vimov.ui = (() => {
   let message = '';
   let messageTimer = 0;
 
+  // Typing in a box also fires text events, which cross the shadow root with
+  // the typed letters, pasted text or input-method text in them. They stop
+  // here, at the window, before the page's own listeners (added after
+  // Vimov's, at document_start). Stopping them doesn't stop the typing, but
+  // keeps them from the box's own input listeners too, so those get a plain
+  // `input` that stays in the shadow root.
+  const TEXT_EVENTS = ['beforeinput', 'input', 'textInput', 'compositionstart', 'compositionupdate',
+    'compositionend', 'paste', 'cut', 'copy'];
+  for (const type of TEXT_EVENTS) {
+    addEventListener(
+      type,
+      (event) => {
+        if (!host || event.target !== host) return;
+        event.stopImmediatePropagation();
+        if (type === 'input') root.activeElement?.dispatchEvent(new Event('input'));
+      },
+      true
+    );
+  }
+
   // The UI is a popover that's always open, so it's in the top layer, over
   // the page's own dialogs, menus and fullscreen video. What the page opens
   // after it goes over it, so it's opened again, back on top, whenever the
