@@ -357,6 +357,10 @@ your own `map` lines for `J` and `K` win either way.
   with Vimov loaded, or run the content scripts in any browser through the
   harness: `node dev/serve.mjs`, then open
   `http://127.0.0.1:8765/dev/playground.html?harness`.
+- `dev/feed.html` is a feed that keeps only the posts near the screen, as X
+  does, with a side menu that stays put and a header that sticks: a page to
+  try `gs` on. `dev/demo.html` is the made-up article in the store
+  screenshots.
 
 ## Releasing
 

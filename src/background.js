@@ -70,7 +70,7 @@ const handlers = {
   // The last command run with a key, for . in whichever tab comes next.
   remember: ({ command, options, count }) => rememberCommand({ command, options, count }),
   lastCommand: () => lastCommand(),
-  // :screenshot (src/content/screenshot.js) runs in the top frame.
+  // gs, a screenshot (src/content/screenshot.js), runs in the top frame.
   startScreenshot: (_, tab) => browser.tabs.sendMessage(tab.id, { cmd: 'screenshot' }, { frameId: 0 }),
   shotStart: ({ width, height, title, url }, tab) => {
     shots.set(tab.id, { stitcher: new Vimov.Stitcher({ width, height }), title, url, when: Date.now() });

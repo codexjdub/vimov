@@ -182,8 +182,6 @@ Vimov.dom = (() => {
     flatParent,
     deepActiveElement,
     deepElementFromPoint,
-    topModal,
-    isTextEntry,
     isEditable,
     visibleRect,
     textEntries,

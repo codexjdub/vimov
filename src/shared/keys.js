@@ -332,5 +332,5 @@ Vimov.keys = (() => {
     return { text: changed, message: `Vimov leaves ${keys.join(' ')} to ${host}. ${back}` };
   }
 
-  return { fromEvent, parse, parseOptions, buildKeymap, parseExclusions, matchExclusion, siteExclusion, toggleSite, setSite, passKeys, changeSite, escapeRegExp };
+  return { fromEvent, parse, buildKeymap, parseExclusions, matchExclusion, siteExclusion, toggleSite, setSite, passKeys, changeSite, escapeRegExp };
 })();

@@ -1,11 +1,11 @@
 'use strict';
 
-// :screenshot: the page from the top down to as far as it's been scrolled,
-// as one tall image or a few. Vimov scrolls back to the top and down again a
-// screen at a time, and the background page takes a picture of each screen
-// as it shows (src/stitch.js joins them). Feeds that keep only the posts
-// near the screen, as X does, come out whole this way, where Firefox's own
-// "Save full page" draws them blank. Runs in the top frame.
+// gs, a screenshot: the page from the top down to as far as it's been
+// scrolled, as one tall image or a few. Vimov scrolls back to the top and
+// down again a screen at a time, and the background page takes a picture of
+// each screen as it shows (src/stitch.js joins them). Feeds that keep only
+// the posts near the screen, as X does, come out whole this way, where
+// Firefox's own "Save full page" draws them blank. Runs in the top frame.
 
 Vimov.screenshot = (() => {
   const { ui } = Vimov;

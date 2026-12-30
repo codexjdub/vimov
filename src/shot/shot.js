@@ -54,7 +54,7 @@
   if (!shot?.parts?.length) {
     document.title = 'Screenshot gone';
     $('title').textContent = 'This screenshot is gone';
-    $('source').textContent = 'A screenshot is kept only while its tab is open. Take it again with :screenshot on the page.';
+    $('source').textContent = 'A screenshot is kept until its tab closes or Firefox restarts. Take it again with gs on the page.';
     return;
   }
 
